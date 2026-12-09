@@ -53,7 +53,7 @@ def _registry() -> list[CheckSpec]:
     from .exposed_files import check_exposed_files
     from .headers import check_headers
     from .idor import check_idor_point
-    from .redirect import check_open_redirect
+    from .redirect import check_open_redirect, check_open_redirect_point
     from .sqli import check_sql_point
     from .ssl_tls import check_ssl
     from .ssrf import check_ssrf_point
@@ -87,6 +87,8 @@ def _registry() -> list[CheckSpec]:
                   lambda ctx, p: check_sql_point(ctx.client, p, ctx.payloads.get("sqli", []),
                                                  deep=ctx.config.is_deep),
                   "SQL injection (error / boolean / time-based)", topic="SQL Injection"),
+        CheckSpec("redirect_params", "point", lambda ctx, p: check_open_redirect_point(ctx.client, p),
+                  "Open redirect on discovered destination-like parameters", topic="Open Redirect"),
         CheckSpec("ssrf", "point", lambda ctx, p: check_ssrf_point(p),
                   "Passive SSRF-prone parameter flagging", topic="Potential SSRF"),
         CheckSpec("idor", "point", lambda ctx, p: check_idor_point(ctx.client, p),
