@@ -15,12 +15,12 @@ This version:
      present, html.escape(payload) absent) before reporting.
 """
 
-from ..findings import Finding
 import html as _html
 import random
 import re
 import string
 
+from ..findings import Finding
 from ..http_client import WebvClient
 from ..params import InjectionPoint
 

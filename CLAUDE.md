@@ -10,8 +10,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ```bash
 python3 -m venv venv && source venv/bin/activate
-pip install -r requirements-dev.txt        # runtime deps + pytest
+pip install -e ".[dev]"                     # installs the `webv` command + pytest/ruff
 
+ruff check .                               # lint (config in pyproject.toml)
 pytest                                     # full suite
 pytest tests/test_xss.py                   # one file
 pytest tests/test_sqli.py::test_name -v    # one test
@@ -22,7 +23,7 @@ python main.py learn xss | quickstart | list | add --type xss --payload '...'
 python main.py login-test --auth auth.json <url>
 ```
 
-There is no linter or build step configured. Scans write `report_<timestamp>.html` to the current directory (gitignored). `auth.json` is gitignored; `auth.json.example` is the template.
+Scans write `report_<timestamp>.html` to the current directory (gitignored). `auth.json` is gitignored; `auth.json.example` is the template.
 
 ## Architecture
 

@@ -6,9 +6,9 @@ useful to a learner trying to understand *why* sqlmap-style tools bother with
 three different approaches instead of one.
 """
 
-from ..findings import Finding
 import time
 
+from ..findings import Finding
 from ..http_client import WebvClient
 from ..params import InjectionPoint
 

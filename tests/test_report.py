@@ -1,4 +1,3 @@
-import os
 
 from webv.findings import Finding
 from webv.report import generate_report

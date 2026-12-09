@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 from dataclasses import asdict, dataclass, field
 from enum import Enum
-from typing import Optional
 from urllib.parse import urlsplit, urlunsplit
 
 
@@ -45,7 +44,7 @@ class Severity(str, Enum):
         return self.value
 
     @classmethod
-    def parse(cls, value: "str | Severity") -> "Severity":
+    def parse(cls, value: str | Severity) -> Severity:
         if isinstance(value, Severity):
             return value
         for member in cls:
@@ -87,13 +86,13 @@ class Finding:
     confidence: Confidence
     detail: str
     url: str = ""
-    param: Optional[str] = None
-    evidence: Optional[str] = None
-    transcript: Optional[dict] = None
-    cwe: Optional[int] = None
+    param: str | None = None
+    evidence: str | None = None
+    transcript: dict | None = None
+    cwe: int | None = None
     # Sub-identifier that distinguishes findings of one type on one endpoint
     # (header name, cookie name, file path, ...). Part of the fingerprint.
-    key: Optional[str] = None
+    key: str | None = None
     # Site-wide issues (a missing header, a cookie flag) fingerprint on the
     # origin rather than the page, so they collapse across every crawled page.
     site_wide: bool = False

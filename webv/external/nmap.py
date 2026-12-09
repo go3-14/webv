@@ -1,10 +1,10 @@
 """Nmap integration — ported from v1 unchanged."""
 
-from ..findings import Finding
 import logging
 import subprocess
 from urllib.parse import urlparse
 
+from ..findings import Finding
 from .dependencies import check_tool
 
 

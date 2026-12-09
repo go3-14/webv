@@ -10,7 +10,6 @@ falsely flagged.
 from ..findings import Finding
 
 
-
 def check_clickjacking(response) -> list:
     xfo = response.headers.get("X-Frame-Options", "")
     csp = response.headers.get("Content-Security-Policy", "")

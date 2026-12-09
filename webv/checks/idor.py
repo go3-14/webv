@@ -13,10 +13,10 @@ cannot prove that on its own, so it's reported at Low confidence as
 "needs manual confirmation", never as a settled finding.
 """
 
-from ..findings import Finding
 import re
 from urllib.parse import parse_qs, urlparse
 
+from ..findings import Finding
 from ..http_client import WebvClient
 from ..params import InjectionPoint
 

@@ -8,7 +8,6 @@ already stripped them).
 from ..findings import Finding
 
 
-
 def check_cookies(response) -> list:
     findings = []
     raw_cookies = response.headers.get_list("set-cookie") if hasattr(response.headers, "get_list") else []

@@ -1,9 +1,9 @@
 """Nikto integration — ported from v1 unchanged."""
 
-from ..findings import Finding
 import logging
 import subprocess
 
+from ..findings import Finding
 from .dependencies import check_tool
 
 

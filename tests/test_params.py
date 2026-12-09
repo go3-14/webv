@@ -1,5 +1,5 @@
 from webv.crawler import Form, Page
-from webv.params import InjectionPoint, discover_injection_points
+from webv.params import discover_injection_points
 
 
 def test_discovers_query_params():

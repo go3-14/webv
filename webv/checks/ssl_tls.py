@@ -1,11 +1,12 @@
 """SSL/TLS checks — ported from v1 unchanged (raw socket + ssl module)."""
 
-from ..findings import Finding
 import logging
 import socket
 import ssl
 from datetime import datetime
 from urllib.parse import urlparse
+
+from ..findings import Finding
 
 WEAK_CIPHERS = ["RC4", "DES", "3DES", "NULL", "EXPORT", "ANON"]
 
@@ -80,7 +81,7 @@ def check_ssl(url: str) -> list:
             severity="Medium",
             confidence="Medium",
         ))
-    except (socket.timeout, OSError) as e:
+    except (TimeoutError, OSError) as e:
         logging.debug("SSL check connection failed for %s: %s", hostname, e)
 
     return findings

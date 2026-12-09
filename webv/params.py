@@ -6,8 +6,7 @@ and de-duplicates so the same (url, param) pair isn't tested twice.
 """
 
 from dataclasses import dataclass
-from typing import List
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import parse_qs, urlparse
 
 from .crawler import Page
 
@@ -21,7 +20,7 @@ class InjectionPoint:
     other_fields: tuple = ()  # other field names on the same form, kept as-is when fuzzing `param`
 
 
-def discover_injection_points(pages: List[Page]) -> List[InjectionPoint]:
+def discover_injection_points(pages: list[Page]) -> list[InjectionPoint]:
     points = []
     seen = set()
 

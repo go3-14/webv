@@ -22,7 +22,7 @@ from .http_client import WebvClient
 
 
 def load_auth(path: str) -> AuthConfig:
-    with open(path, "r", encoding="utf-8") as f:
+    with open(path, encoding="utf-8") as f:
         data = json.load(f)
     return AuthConfig.from_dict(data)
 

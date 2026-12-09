@@ -1,8 +1,7 @@
 """CORS misconfiguration check — ported from v1, using the shared WebvClient."""
 
-from ..findings import Finding
-import logging
 
+from ..findings import Finding
 from ..http_client import WebvClient
 
 

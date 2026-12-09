@@ -4,9 +4,9 @@ Deliberately read-only (GET only, no modification attempts) and limited to a
 short, well-known list — this is reconnaissance, not a full path brute-forcer.
 """
 
-from ..findings import Finding
 import re
 
+from ..findings import Finding
 from ..http_client import WebvClient
 
 SENSITIVE_PATHS = {

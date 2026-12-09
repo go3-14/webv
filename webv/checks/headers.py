@@ -2,7 +2,6 @@
 
 from ..findings import Finding
 
-
 SECURITY_HEADERS = [
     "X-Frame-Options",
     "Content-Security-Policy",

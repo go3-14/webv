@@ -10,8 +10,7 @@ import logging
 import re
 from collections import deque
 from dataclasses import dataclass, field
-from typing import List
-from urllib.parse import urljoin, urlparse, parse_qs
+from urllib.parse import urljoin, urlparse
 
 from bs4 import BeautifulSoup
 
@@ -30,7 +29,7 @@ class Page:
 class Form:
     action: str
     method: str
-    fields: List[str]
+    fields: list[str]
 
 
 # Best-effort: pick up obvious fetch('/api/...')-style calls in inline <script>
@@ -57,12 +56,12 @@ def _parse_forms(soup: BeautifulSoup, page_url: str) -> list:
     return forms
 
 
-def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int = 25) -> List[Page]:
+def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int = 25) -> list[Page]:
     """Breadth-first, same-origin crawl. Returns every page fetched (including
     the start page), each with its discovered forms attached."""
     seen = {start_url}
     queue = deque([(start_url, 0)])
-    pages: List[Page] = []
+    pages: list[Page] = []
 
     while queue and len(pages) < max_pages:
         url, depth = queue.popleft()
