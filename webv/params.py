@@ -6,7 +6,7 @@ and de-duplicates so the same (url, param) pair isn't tested twice.
 """
 
 from dataclasses import dataclass
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 from .crawler import Page
 
@@ -44,3 +44,40 @@ def discover_injection_points(pages: list[Page]) -> list[InjectionPoint]:
                 ))
 
     return points
+
+
+def _other_field_values(point: InjectionPoint) -> dict:
+    return {f: "test" for f in point.other_fields}
+
+
+def point_url_with_value(point: InjectionPoint, value: str) -> str:
+    """The point's URL with `param` set to `value`, keeping every other query
+    parameter that was already on the URL (httpx's `params=` would replace the
+    whole query string and silently drop them)."""
+    parts = urlsplit(point.url)
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    replaced = False
+    out = []
+    for k, v in pairs:
+        if k == point.param:
+            if not replaced:
+                out.append((k, value))
+                replaced = True
+            continue
+        out.append((k, v))
+    if not replaced:
+        out.append((point.param, value))
+    if point.location == "form":  # GET form: the rest of the form rides along in the query
+        present = {k for k, _ in out}
+        out.extend((k, v) for k, v in _other_field_values(point).items() if k not in present)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(out), ""))
+
+
+def send_point(client, point: InjectionPoint, value: str, capture: bool = False, **kwargs):
+    """Send one request with `value` injected into `point`. The single place
+    every active check goes through, so GET/POST handling stays consistent."""
+    if point.method == "get" or point.location == "query":
+        return client.get(point_url_with_value(point, value), capture=capture, **kwargs)
+    data = _other_field_values(point)
+    data[point.param] = value
+    return client.post(point.url, data=data, capture=capture, **kwargs)

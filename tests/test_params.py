@@ -1,5 +1,5 @@
 from webv.crawler import Form, Page
-from webv.params import discover_injection_points
+from webv.params import InjectionPoint, discover_injection_points
 
 
 def test_discovers_query_params():
@@ -27,3 +27,22 @@ def test_deduplicates_identical_point_seen_twice():
     ]
     points = discover_injection_points(pages)
     assert len(points) == 1
+
+
+def test_query_fuzzing_keeps_other_query_params(make_server):
+    from urllib.parse import parse_qs, urlparse
+
+    from webv.http_client import WebvClient
+    from webv.params import send_point
+
+    seen = {}
+
+    def handler(h):
+        seen.update(parse_qs(urlparse(h.path).query))
+        h.send_response(200)
+        h.end_headers()
+
+    base = make_server({"/p": handler})
+    point = InjectionPoint(url=base + "/p?page=2&id=7", method="get", param="id", location="query")
+    send_point(WebvClient(), point, "PAYLOAD")
+    assert seen == {"page": ["2"], "id": ["PAYLOAD"]}

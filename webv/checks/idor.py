@@ -18,52 +18,35 @@ from urllib.parse import parse_qs, urlparse
 
 from ..findings import Finding
 from ..http_client import WebvClient
-from ..params import InjectionPoint
+from ..params import InjectionPoint, send_point
 
 _NUMERIC_RE = re.compile(r"^\d+$")
 
 
 def check_idor_point(client: WebvClient, point: InjectionPoint) -> list:
-    """Probe a point whose *current* value is a numeric ID (from the query
-    string, or a form field's default value)."""
+    """Probe a point whose *current* value is a numeric ID: swap it for the
+    adjacent ID and compare the two authenticated responses."""
     current_value = None
     if point.location == "query":
         qs = parse_qs(urlparse(point.url).query)
         current_value = (qs.get(point.param) or [None])[0]
     if not current_value or not _NUMERIC_RE.match(current_value):
         return []
-    other = {f: "1" for f in point.other_fields}
-    return check_idor_value(client, point.url, point.method, point.param, current_value, other)
-
-
-def check_idor_value(client: WebvClient, url: str, method: str, param: str,
-                      current_value: str, other_fields: dict | None = None) -> list:
-    if not current_value.isdigit():
-        return []
 
     adjacent = str(int(current_value) + 1)
-    other_fields = other_fields or {}
-
-    def fetch(value):
-        if method == "get":
-            return client.get(url, params={**other_fields, param: value})
-        data = dict(other_fields)
-        data[param] = value
-        return client.post(url, data=data)
-
-    res_current, _ = fetch(current_value)
-    res_adjacent, _ = fetch(adjacent)
+    res_current, _ = send_point(client, point, current_value)
+    res_adjacent, _ = send_point(client, point, adjacent)
     if res_current is None or res_adjacent is None:
         return []
 
     if res_adjacent.status_code == 200 and res_adjacent.text != res_current.text:
         return [Finding(
             type="Potential IDOR",
-            url=url,
-            param=param,
+            url=point.url,
+            param=point.param,
             cwe=639,
             detail=(
-                f"Authenticated request to {param}={adjacent} (adjacent to your own ID "
+                f"Authenticated request to {point.param}={adjacent} (adjacent to your own ID "
                 f"{current_value}) returned a different HTTP 200 response. Manually confirm "
                 "this is actually another user's data before treating it as confirmed."
             ),

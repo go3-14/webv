@@ -22,7 +22,7 @@ import string
 
 from ..findings import Finding
 from ..http_client import WebvClient
-from ..params import InjectionPoint
+from ..params import InjectionPoint, send_point
 
 _SCRIPT_TAG_RE = re.compile(r"<script\b", re.IGNORECASE)
 _SCRIPT_CLOSE_RE = re.compile(r"</script", re.IGNORECASE)
@@ -58,17 +58,9 @@ def _payload_for_context(context: str, base_payload: str) -> str:
     return base_payload  # "body" and unknown contexts: the payload as-is
 
 
-def _send(client: WebvClient, point: InjectionPoint, value: str, capture: bool = False):
-    if point.location == "query" or point.method == "get":
-        return client.get(point.url, params={point.param: value}, capture=capture)
-    data = {f: "test" for f in point.other_fields}
-    data[point.param] = value
-    return client.post(point.url, data=data, capture=capture)
-
-
 def check_xss_point(client: WebvClient, point: InjectionPoint, base_payloads: list) -> list:
     marker = _random_marker()
-    probe_res, _ = _send(client, point, marker)
+    probe_res, _ = send_point(client, point, marker)
     if probe_res is None:
         return []
 
@@ -79,7 +71,7 @@ def check_xss_point(client: WebvClient, point: InjectionPoint, base_payloads: li
     findings = []
     for base_payload in base_payloads:
         payload = _payload_for_context(context, base_payload)
-        res, transcript = _send(client, point, payload, capture=True)
+        res, transcript = send_point(client, point, payload, capture=True)
         if res is None:
             continue
         escaped = _html.escape(payload)

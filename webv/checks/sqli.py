@@ -10,7 +10,7 @@ import time
 
 from ..findings import Finding
 from ..http_client import WebvClient
-from ..params import InjectionPoint
+from ..params import InjectionPoint, send_point
 
 # Real database error strings — only appear on actual SQL errors, not on any
 # page that happens to mention the word 'sql' or 'error'.
@@ -47,17 +47,9 @@ TIME_PAYLOADS = [
 TIME_THRESHOLD_SECONDS = 4.0
 
 
-def _send(client: WebvClient, point: InjectionPoint, value: str, capture: bool = False):
-    if point.location == "query" or point.method == "get":
-        return client.get(point.url, params={point.param: value}, capture=capture)
-    data = {f: "test" for f in point.other_fields}
-    data[point.param] = value
-    return client.post(point.url, data=data, capture=capture)
-
-
 def _error_based(client: WebvClient, point: InjectionPoint, payloads: list):
     for payload in payloads:
-        res, transcript = _send(client, point, payload, capture=True)
+        res, transcript = send_point(client, point, payload, capture=True)
         if res is None:
             continue
         text_lower = res.text.lower()
@@ -78,9 +70,9 @@ def _error_based(client: WebvClient, point: InjectionPoint, payloads: list):
 
 def _boolean_based(client: WebvClient, point: InjectionPoint, baseline_value: str = "1"):
     for true_suffix, false_suffix in BOOLEAN_PAIRS:
-        res_true, t_true = _send(client, point, baseline_value + true_suffix, capture=True)
-        res_false, _ = _send(client, point, baseline_value + false_suffix)
-        res_base, _ = _send(client, point, baseline_value)
+        res_true, t_true = send_point(client, point, baseline_value + true_suffix, capture=True)
+        res_false, _ = send_point(client, point, baseline_value + false_suffix)
+        res_base, _ = send_point(client, point, baseline_value)
         if not (res_true and res_false and res_base):
             continue
 
@@ -107,7 +99,7 @@ def _boolean_based(client: WebvClient, point: InjectionPoint, baseline_value: st
 def _time_based(client: WebvClient, point: InjectionPoint):
     for payload in TIME_PAYLOADS:
         start = time.monotonic()
-        res, transcript = _send(client, point, payload, capture=True)
+        res, transcript = send_point(client, point, payload, capture=True)
         elapsed = time.monotonic() - start
         if res is None:
             continue
