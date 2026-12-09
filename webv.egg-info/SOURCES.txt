@@ -5,6 +5,7 @@ tests/test_cors_redirect.py
 tests/test_exposed_files.py
 tests/test_findings.py
 tests/test_params.py
+tests/test_payloads.py
 tests/test_registry.py
 tests/test_report.py
 tests/test_sqli.py
@@ -41,6 +42,7 @@ webv/checks/sqli.py
 webv/checks/ssl_tls.py
 webv/checks/ssrf.py
 webv/checks/xss.py
+webv/data/payloads.json
 webv/external/__init__.py
 webv/external/dependencies.py
 webv/external/nikto.py

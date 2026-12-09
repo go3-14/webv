@@ -40,7 +40,7 @@ The flow is `main.py` → `webv/cli.py` (argparse, authorization prompt, builds 
   - Active checks take `(client, url)`, or `(client, InjectionPoint, payloads)` for the per-point fuzzers named `check_*_point`.
   - They return a list of finding dicts: `{"type", "detail", "severity": High|Medium|Low, "confidence", optional "transcript"}`.
 - **Finding `type` is a key into `knowledge_base.VULN_INFO`.** The report enriches each finding with `get_info(type)` (description/risk/fix/how_detected/owasp_category/practice_target), and `learn.py` reads the same dict through `_TOPIC_ALIASES`. To add a new check, write the module, wire it into `scanner.py`, add a matching `VULN_INFO` entry, and optionally add a `learn` alias.
-- **Payloads**: `payloads.json` (keys `xss`, `sqli`) is loaded and saved by `payloads.py`. The XSS check probes the reflection context with a random marker first (body, attribute or script), then shapes the payload for that context.
+- **Payloads**: built-ins ship as package data in `webv/data/payloads.json`; `webv add` writes to a per-user override (`~/.config/webv/payloads.json` or `$WEBV_PAYLOADS`) that `payloads.load_payloads()` merges on top. The XSS check probes the reflection context with a random marker first (body, attribute or script), then shapes the payload for that context.
 - **External tools** (`webv/external/`): `dependencies.check_external_tools()` detects nikto/nmap and the scan skips them cleanly if they're missing. Playwright is optional.
 - **Report** (`report.py`): a single inline Jinja2 template with autoescape on. Keep it autoescaped, because findings contain attacker payloads.
 
