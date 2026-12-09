@@ -3,6 +3,9 @@
 from ..findings import Finding
 import logging
 import subprocess
+from urllib.parse import urlparse
+
+from .dependencies import check_tool
 
 
 def run_nmap(host: str) -> str:
@@ -34,3 +37,13 @@ def parse_nmap(output: str) -> list:
                 confidence="High",
             ))
     return findings
+
+
+def nmap_check(url: str) -> list:
+    """Registry entry point: run Nmap against the target's host, if installed."""
+    if not check_tool("nmap"):
+        logging.info("Nmap not installed — skipping (install it to enable this check).")
+        return []
+    host = urlparse(url).hostname or url
+    logging.info("Running Nmap...")
+    return parse_nmap(run_nmap(host))

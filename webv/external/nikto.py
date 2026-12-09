@@ -4,6 +4,8 @@ from ..findings import Finding
 import logging
 import subprocess
 
+from .dependencies import check_tool
+
 
 def run_nikto(url: str) -> str:
     try:
@@ -34,3 +36,12 @@ def parse_nikto(output: str) -> list:
                 confidence="Low",
             ))
     return findings
+
+
+def nikto_check(url: str) -> list:
+    """Registry entry point: run Nikto only if it's installed."""
+    if not check_tool("nikto"):
+        logging.info("Nikto not installed — skipping (install it to enable this check).")
+        return []
+    logging.info("Running Nikto...")
+    return parse_nikto(run_nikto(url))

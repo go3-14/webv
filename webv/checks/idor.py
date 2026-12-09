@@ -15,6 +15,7 @@ cannot prove that on its own, so it's reported at Low confidence as
 
 from ..findings import Finding
 import re
+from urllib.parse import parse_qs, urlparse
 
 from ..http_client import WebvClient
 from ..params import InjectionPoint
@@ -23,13 +24,16 @@ _NUMERIC_RE = re.compile(r"^\d+$")
 
 
 def check_idor_point(client: WebvClient, point: InjectionPoint) -> list:
-    if not _NUMERIC_RE.match(point.param) and point.location == "query":
+    """Probe a point whose *current* value is a numeric ID (from the query
+    string, or a form field's default value)."""
+    current_value = None
+    if point.location == "query":
+        qs = parse_qs(urlparse(point.url).query)
+        current_value = (qs.get(point.param) or [None])[0]
+    if not current_value or not _NUMERIC_RE.match(current_value):
         return []
-
-    # We only meaningfully probe numeric *values*, not arbitrary param names.
-    # Try the param's current value if it's numeric; otherwise skip.
-    return []  # placeholder for value-based probing wired in from run_scan,
-    # where the actual current value (needed to compute "adjacent") is known.
+    other = {f: "1" for f in point.other_fields}
+    return check_idor_value(client, point.url, point.method, point.param, current_value, other)
 
 
 def check_idor_value(client: WebvClient, url: str, method: str, param: str,

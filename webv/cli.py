@@ -6,6 +6,7 @@ import sys
 
 from . import __version__
 from .auth import load_auth, login_test
+from .checks import all_checks, select_checks
 from .config import ScanConfig
 from .learn import print_quickstart, print_topic
 from .payloads import add_payload, list_payloads
@@ -44,6 +45,21 @@ def _confirm_authorization(skip_prompt: bool) -> bool:
     return answer in ("y", "yes")
 
 
+def _csv_set(value: str | None) -> set | None:
+    if not value:
+        return None
+    return {v.strip() for v in value.split(",") if v.strip()}
+
+
+def print_checks() -> None:
+    rows = all_checks()
+    width = max(len(c.name) for c in rows)
+    for c in rows:
+        modes = ",".join(m for m in ("fast", "normal", "deep") if m in c.modes)
+        flag = "" if c.default_on else "  (opt-in)"
+        print(f"  {c.name:<{width}}  {c.kind:<8}  {'[' + modes + ']':<20}  {c.description}{flag}")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="webv — Web Vulnerability Scanner",
@@ -63,6 +79,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--delay", type=float, default=0.0, help="Seconds to wait between requests (politeness)")
     scan_p.add_argument("--max-depth", type=int, default=2)
     scan_p.add_argument("--max-pages", type=int, default=25)
+    scan_p.add_argument("--checks", help="Comma-separated allow-list of checks to run (see `webv checks`)")
+    scan_p.add_argument("--skip-checks", help="Comma-separated checks to skip")
     scan_p.add_argument("--i-have-permission", action="store_true", help="Skip the interactive authorization prompt")
 
     add_p = sub.add_parser("add", help="Add a custom payload")
@@ -73,6 +91,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     learn_p = sub.add_parser("learn", help="Print a short lesson about a vuln class")
     learn_p.add_argument("topic")
+
+    sub.add_parser("checks", help="List every available check")
 
     sub.add_parser("quickstart", help="Print a guided first-scan walkthrough")
 
@@ -104,7 +124,13 @@ def main(argv=None) -> int:
             concurrency=args.concurrency, delay=args.delay, max_depth=args.max_depth,
             max_pages=args.max_pages, enable_idor=args.enable_idor, auth=auth,
             i_have_permission=args.i_have_permission,
+            checks=_csv_set(args.checks), skip_checks=_csv_set(args.skip_checks),
         )
+        try:
+            select_checks(mode, only=config.checks, skip=config.skip_checks)
+        except ValueError as e:
+            logging.error("%s", e)
+            return 1
         report = run_scan(config)
         return 0 if report else 1
 
@@ -118,6 +144,10 @@ def main(argv=None) -> int:
 
     elif args.command == "learn":
         print_topic(args.topic)
+        return 0
+
+    elif args.command == "checks":
+        print_checks()
         return 0
 
     elif args.command == "quickstart":

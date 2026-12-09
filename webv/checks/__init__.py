@@ -1,0 +1,135 @@
+"""Check registry.
+
+Every check is described once here with *when* it runs, so scanner.py is a
+loop instead of a hand-maintained if-chain and the CLI can list / select /
+skip checks by name.
+
+Three kinds:
+  - "response": passive, inspects one HTTP response (runs on every crawled page)
+  - "site":     runs once per scan against the target (may send its own requests)
+  - "point":    runs once per discovered InjectionPoint (active fuzzing)
+
+Check modules keep their own simple function signatures (handy for unit
+tests); the small adapters below bind them to a ScanContext.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+from ..findings import Finding
+
+ALL_MODES = frozenset({"fast", "normal", "deep"})
+
+
+@dataclass
+class ScanContext:
+    client: object            # WebvClient
+    config: object            # ScanConfig
+    payloads: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class CheckSpec:
+    name: str
+    kind: str                       # "response" | "site" | "point"
+    run: Callable[..., list[Finding]]
+    description: str
+    modes: frozenset = ALL_MODES
+    default_on: bool = True
+    # Knowledge-base entry used for --explain / `webv learn`.
+    topic: str | None = None
+
+
+def _registry() -> list[CheckSpec]:
+    # Imported lazily so importing webv.checks.<module> directly stays cheap
+    # and free of import cycles.
+    from ..external.nikto import nikto_check
+    from ..external.nmap import nmap_check
+    from .clickjacking import check_clickjacking
+    from .cookies import check_cookies
+    from .cors import check_cors
+    from .exposed_files import check_exposed_files
+    from .headers import check_headers
+    from .idor import check_idor_point
+    from .redirect import check_open_redirect
+    from .sqli import check_sql_point
+    from .ssl_tls import check_ssl
+    from .ssrf import check_ssrf_point
+    from .xss import check_xss_point
+
+    return [
+        # --- passive, per response ---
+        CheckSpec("headers", "response", lambda ctx, res: check_headers(res),
+                  "Missing security headers", topic="Missing Header"),
+        CheckSpec("cookies", "response", lambda ctx, res: check_cookies(res),
+                  "Cookie Secure/HttpOnly/SameSite flags", topic="Insecure Cookie"),
+        CheckSpec("clickjacking", "response", lambda ctx, res: check_clickjacking(res),
+                  "Framing protection (X-Frame-Options / CSP frame-ancestors)", topic="Clickjacking"),
+        # --- once per site ---
+        CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
+                  "HTTPS usage and certificate validity", topic="No HTTPS"),
+        CheckSpec("cors", "site", lambda ctx: check_cors(ctx.client, ctx.config.url),
+                  "CORS origin reflection / wildcard", topic="CORS Misconfiguration"),
+        CheckSpec("redirect", "site", lambda ctx: check_open_redirect(ctx.client, ctx.config.url),
+                  "Open redirect via common redirect parameters", topic="Open Redirect"),
+        CheckSpec("exposed_files", "site", lambda ctx: check_exposed_files(ctx.client, ctx.config.url),
+                  "Exposed .git/.env/backups and directory listing", topic="Exposed Sensitive File"),
+        CheckSpec("nikto", "site", lambda ctx: nikto_check(ctx.config.url),
+                  "Nikto web server scan (if installed)", modes=frozenset({"normal", "deep"})),
+        CheckSpec("nmap", "site", lambda ctx: nmap_check(ctx.config.url),
+                  "Nmap fast port scan (if installed)", modes=frozenset({"deep"})),
+        # --- per injection point ---
+        CheckSpec("xss", "point", lambda ctx, p: check_xss_point(ctx.client, p, ctx.payloads.get("xss", [])),
+                  "Context-aware reflected XSS", topic="XSS"),
+        CheckSpec("sqli", "point",
+                  lambda ctx, p: check_sql_point(ctx.client, p, ctx.payloads.get("sqli", []),
+                                                 deep=ctx.config.is_deep),
+                  "SQL injection (error / boolean / time-based)", topic="SQL Injection"),
+        CheckSpec("ssrf", "point", lambda ctx, p: check_ssrf_point(p),
+                  "Passive SSRF-prone parameter flagging", topic="Potential SSRF"),
+        CheckSpec("idor", "point", lambda ctx, p: check_idor_point(ctx.client, p),
+                  "Adjacent-ID IDOR heuristic (needs --enable-idor and auth)",
+                  default_on=False, topic="Potential IDOR"),
+    ]
+
+
+_CACHE: list[CheckSpec] | None = None
+
+
+def all_checks() -> list[CheckSpec]:
+    global _CACHE
+    if _CACHE is None:
+        _CACHE = _registry()
+    return _CACHE
+
+
+def check_names() -> list[str]:
+    return [c.name for c in all_checks()]
+
+
+def select_checks(mode: str, only: set | None = None, skip: set | None = None,
+                  extra: set | None = None) -> list[CheckSpec]:
+    """Checks to run for a mode.
+
+    only:  explicit allow-list (--checks); overrides default_on.
+    skip:  names to drop (--skip-checks).
+    extra: opt-in names to add to the defaults (e.g. idor via --enable-idor).
+    """
+    known = set(check_names())
+    for name in (only or set()) | (skip or set()) | (extra or set()):
+        if name not in known:
+            raise ValueError(f"Unknown check '{name}'. Known checks: {', '.join(sorted(known))}")
+
+    selected = []
+    for c in all_checks():
+        if mode not in c.modes:
+            continue
+        if only is not None:
+            wanted = c.name in only
+        else:
+            wanted = c.default_on or c.name in (extra or set())
+        if wanted and c.name not in (skip or set()):
+            selected.append(c)
+    return selected

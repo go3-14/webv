@@ -49,7 +49,8 @@ class ScanConfig:
     delay: float = 0.0
     max_depth: int = 2
     max_pages: int = 25
-    checks: Optional[set] = None  # None == run everything enabled for the mode
+    checks: Optional[set] = None  # None == run every default check for the mode
+    skip_checks: Optional[set] = None
     enable_idor: bool = False
     use_playwright: bool = False
     auth: Optional[AuthConfig] = None
