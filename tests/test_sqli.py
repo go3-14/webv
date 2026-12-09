@@ -29,7 +29,7 @@ def test_sqli_error_based_detected(make_server):
     point = InjectionPoint(url=base + "/", method="get", param="id", location="query")
     findings = check_sql_point(client, point, PAYLOADS)
     assert len(findings) == 1
-    assert "error-based" in findings[0]["detail"]
+    assert "error-based" in findings[0].detail
 
 
 def test_sqli_boolean_based_detected(make_server):
@@ -54,7 +54,7 @@ def test_sqli_boolean_based_detected(make_server):
     point = InjectionPoint(url=base + "/", method="get", param="id", location="query")
     findings = check_sql_point(client, point, [])  # no error-based payloads configured
     assert len(findings) == 1
-    assert "boolean-based" in findings[0]["detail"]
+    assert "boolean-based" in findings[0].detail
 
 
 def test_sqli_no_finding_when_param_ignored(make_server):

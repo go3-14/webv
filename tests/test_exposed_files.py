@@ -16,7 +16,7 @@ def test_exposed_git_config_detected(make_server):
     base = make_server({"/.git/config": git_config, "/": root})
     client = WebvClient()
     findings = check_exposed_files(client, base)
-    types = [f["type"] for f in findings]
+    types = [f.type for f in findings]
     assert "Exposed Sensitive File" in types
 
 

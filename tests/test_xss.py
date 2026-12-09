@@ -26,7 +26,7 @@ def test_xss_detected_in_body_context(make_server):
     point = InjectionPoint(url=base + "/", method="get", param="q", location="query")
     findings = check_xss_point(client, point, PAYLOADS)
     assert len(findings) == 1
-    assert "body" in findings[0]["detail"]
+    assert "body" in findings[0].detail
 
 
 def test_xss_not_flagged_when_escaped(make_server):

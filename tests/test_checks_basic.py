@@ -19,7 +19,7 @@ def test_check_headers_flags_all_missing(make_server):
     res, _ = client.get(base + "/")
     findings = check_headers(res)
     assert len(findings) == 5
-    assert all(f["type"] == "Missing Header" for f in findings)
+    assert all(f.type == "Missing Header" for f in findings)
 
 
 def test_check_headers_none_missing(make_server):
@@ -51,7 +51,7 @@ def test_check_cookies_flags_missing_flags(make_server):
     res, _ = client.get(base + "/")
     findings = check_cookies(res)
     assert len(findings) == 1
-    assert "Secure" in findings[0]["detail"] and "HttpOnly" in findings[0]["detail"]
+    assert "Secure" in findings[0].detail and "HttpOnly" in findings[0].detail
 
 
 def test_check_cookies_all_flags_present(make_server):
@@ -73,7 +73,7 @@ def test_check_clickjacking_flags_when_unprotected(make_server):
     res, _ = client.get(base + "/")
     findings = check_clickjacking(res)
     assert len(findings) == 1
-    assert findings[0]["type"] == "Clickjacking"
+    assert findings[0].type == "Clickjacking"
 
 
 def test_check_clickjacking_not_flagged_with_xfo(make_server):

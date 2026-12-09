@@ -7,7 +7,7 @@ def test_ssrf_flags_suspicious_param_name():
     point = InjectionPoint(url="http://x/fetch", method="get", param="url", location="query")
     findings = check_ssrf_point(point)
     assert len(findings) == 1
-    assert findings[0]["confidence"] == "Low"
+    assert findings[0].confidence == "Low"
 
 
 def test_ssrf_ignores_ordinary_param_name():

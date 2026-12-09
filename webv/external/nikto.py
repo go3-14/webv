@@ -1,5 +1,6 @@
 """Nikto integration — ported from v1 unchanged."""
 
+from ..findings import Finding
 import logging
 import subprocess
 
@@ -26,10 +27,10 @@ def parse_nikto(output: str) -> list:
     findings = []
     for line in output.split("\n"):
         if line.startswith("+ ") and len(line) > 3:
-            findings.append({
-                "type": "Nikto Finding",
-                "detail": line.strip(),
-                "severity": "Medium",
-                "confidence": "Low",
-            })
+            findings.append(Finding(
+                type="Nikto Finding",
+                detail=line.strip(),
+                severity="Medium",
+                confidence="Low",
+            ))
     return findings

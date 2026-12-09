@@ -6,6 +6,7 @@ useful to a learner trying to understand *why* sqlmap-style tools bother with
 three different approaches instead of one.
 """
 
+from ..findings import Finding
 import time
 
 from ..http_client import WebvClient
@@ -62,13 +63,16 @@ def _error_based(client: WebvClient, point: InjectionPoint, payloads: list):
         text_lower = res.text.lower()
         for sig in DB_ERROR_SIGNATURES:
             if sig in text_lower:
-                return {
-                    "type": "SQL Injection",
-                    "detail": f"[error-based] DB error signature '{sig}' triggered via {point.param}= with payload: {payload}",
-                    "severity": "High",
-                    "confidence": "High",
-                    "transcript": transcript.as_dict() if transcript else None,
-                }
+                return Finding(
+                    type="SQL Injection",
+                    url=point.url,
+                    param=point.param,
+                    cwe=89,
+                    detail=f"[error-based] DB error signature '{sig}' triggered via {point.param}= with payload: {payload}",
+                    severity="High",
+                    confidence="High",
+                    transcript=transcript.as_dict() if transcript else None,
+                )
     return None
 
 
@@ -83,17 +87,20 @@ def _boolean_based(client: WebvClient, point: InjectionPoint, baseline_value: st
         same_as_base = res_true.text == res_base.text
         differs_from_false = res_true.text != res_false.text
         if same_as_base and differs_from_false:
-            return {
-                "type": "SQL Injection",
-                "detail": (
+            return Finding(
+                type="SQL Injection",
+                url=point.url,
+                param=point.param,
+                cwe=89,
+                detail=(
                     f"[boolean-based blind] {point.param}='{baseline_value}{true_suffix}' matched the "
                     f"baseline response while '{baseline_value}{false_suffix}' did not — the condition "
                     "is being evaluated inside a query."
                 ),
-                "severity": "High",
-                "confidence": "Medium",
-                "transcript": t_true.as_dict() if t_true else None,
-            }
+                severity="High",
+                confidence="Medium",
+                transcript=t_true.as_dict() if t_true else None,
+            )
     return None
 
 
@@ -105,16 +112,19 @@ def _time_based(client: WebvClient, point: InjectionPoint):
         if res is None:
             continue
         if elapsed >= TIME_THRESHOLD_SECONDS:
-            return {
-                "type": "SQL Injection",
-                "detail": (
+            return Finding(
+                type="SQL Injection",
+                url=point.url,
+                param=point.param,
+                cwe=89,
+                detail=(
                     f"[time-based blind] {point.param}={payload!r} delayed the response by "
                     f"{elapsed:.1f}s — consistent with a SLEEP()-style injected query."
                 ),
-                "severity": "High",
-                "confidence": "Medium",
-                "transcript": transcript.as_dict() if transcript else None,
-            }
+                severity="High",
+                confidence="Medium",
+                transcript=transcript.as_dict() if transcript else None,
+            )
     return None
 
 

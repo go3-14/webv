@@ -5,6 +5,9 @@ we parse the flags ourselves rather than relying on the cookie jar (which
 already stripped them).
 """
 
+from ..findings import Finding
+
+
 
 def check_cookies(response) -> list:
     findings = []
@@ -20,10 +23,14 @@ def check_cookies(response) -> list:
         if "samesite" not in lowered:
             missing.append("SameSite")
         if missing:
-            findings.append({
-                "type": "Insecure Cookie",
-                "detail": f"Cookie '{name}' is missing: {', '.join(missing)}",
-                "severity": "Medium" if "HttpOnly" in missing else "Low",
-                "confidence": "High",
-            })
+            findings.append(Finding(
+                type="Insecure Cookie",
+                url=str(response.url),
+                key=name,
+                site_wide=True,
+                cwe=614,
+                detail=f"Cookie '{name}' is missing: {', '.join(missing)}",
+                severity="Medium" if "HttpOnly" in missing else "Low",
+                confidence="High",
+            ))
     return findings

@@ -8,6 +8,7 @@ from datetime import datetime
 
 from jinja2 import Environment
 
+from .findings import Finding, Severity, sort_findings
 from .knowledge_base import get_info
 
 _ENV = Environment(autoescape=True)
@@ -26,10 +27,13 @@ body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0;
 .card.high   { border-left-color: #ef4444; }
 .card.medium { border-left-color: #f59e0b; }
 .card.low    { border-left-color: #22c55e; }
+.card.critical { border-left-color: #a21caf; }
 .badge { padding: 3px 10px; border-radius: 5px; font-weight: bold; font-size: 0.85em; }
 .high   { background: #ef4444; }
 .medium { background: #f59e0b; color: #000; }
 .low    { background: #22c55e; color: #000; }
+.critical { background: #a21caf; }
+.info, .none { background: #64748b; }
 .summary { display: flex; gap: 20px; margin-bottom: 20px; }
 .box { flex: 1; padding: 20px; border-radius: 10px; text-align: center; font-size: 1.4em; font-weight: bold; }
 .box.high   { background: #7f1d1d; }
@@ -116,22 +120,19 @@ HTTP {{ v.transcript.status_code }}
 """)
 
 
-def overall_risk(vulns: list) -> str:
-    if any(v["severity"] == "High" for v in vulns):
-        return "High"
-    if any(v["severity"] == "Medium" for v in vulns):
-        return "Medium"
-    return "Low"
+def overall_risk(vulns: list[Finding]) -> str:
+    if not vulns:
+        return "None"
+    return str(max(f.severity for f in vulns))
 
 
-def generate_report(vulns: list, url: str, mode: str, endpoints: list) -> str:
-    high = sum(1 for v in vulns if v["severity"] == "High")
-    medium = sum(1 for v in vulns if v["severity"] == "Medium")
-    low = sum(1 for v in vulns if v["severity"] == "Low")
+def generate_report(vulns: list[Finding], url: str, mode: str, endpoints: list) -> str:
+    vulns = sort_findings(vulns)
+    high = sum(1 for v in vulns if v.severity >= Severity.HIGH)
+    medium = sum(1 for v in vulns if v.severity == Severity.MEDIUM)
+    low = sum(1 for v in vulns if v.severity <= Severity.LOW)
 
-    enriched = []
-    for v in vulns:
-        enriched.append({**v, "info": get_info(v["type"])})
+    enriched = [{**v.to_dict(), "info": get_info(v.type)} for v in vulns]
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"report_{timestamp}.html"

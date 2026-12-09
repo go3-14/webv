@@ -7,6 +7,7 @@ flags parameters that *look* like they might cause a server-side fetch, so a
 learner knows exactly where to go investigate (and understand) manually.
 """
 
+from ..findings import Finding
 from ..params import InjectionPoint
 
 SUSPICIOUS_NAMES = {
@@ -18,14 +19,17 @@ SUSPICIOUS_NAMES = {
 
 def check_ssrf_point(point: InjectionPoint) -> list:
     if point.param.lower() in SUSPICIOUS_NAMES:
-        return [{
-            "type": "Potential SSRF",
-            "detail": (
+        return [Finding(
+            type="Potential SSRF",
+            url=point.url,
+            param=point.param,
+            cwe=918,
+            detail=(
                 f"Parameter '{point.param}' on {point.method.upper()} {point.url} has a name commonly "
                 "used for server-side fetches. Not confirmed — verify manually with a controlled "
                 "listener (e.g. a request-bin style endpoint you control)."
             ),
-            "severity": "Low",
-            "confidence": "Low",
-        }]
+            severity="Low",
+            confidence="Low",
+        )]
     return []

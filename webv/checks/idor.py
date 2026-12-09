@@ -13,6 +13,7 @@ cannot prove that on its own, so it's reported at Low confidence as
 "needs manual confirmation", never as a settled finding.
 """
 
+from ..findings import Finding
 import re
 
 from ..http_client import WebvClient
@@ -52,14 +53,17 @@ def check_idor_value(client: WebvClient, url: str, method: str, param: str,
         return []
 
     if res_adjacent.status_code == 200 and res_adjacent.text != res_current.text:
-        return [{
-            "type": "Potential IDOR",
-            "detail": (
+        return [Finding(
+            type="Potential IDOR",
+            url=url,
+            param=param,
+            cwe=639,
+            detail=(
                 f"Authenticated request to {param}={adjacent} (adjacent to your own ID "
                 f"{current_value}) returned a different HTTP 200 response. Manually confirm "
                 "this is actually another user's data before treating it as confirmed."
             ),
-            "severity": "Medium",
-            "confidence": "Low",
-        }]
+            severity="Medium",
+            confidence="Low",
+        )]
     return []

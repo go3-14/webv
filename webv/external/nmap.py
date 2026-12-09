@@ -1,5 +1,6 @@
 """Nmap integration — ported from v1 unchanged."""
 
+from ..findings import Finding
 import logging
 import subprocess
 
@@ -26,10 +27,10 @@ def parse_nmap(output: str) -> list:
     findings = []
     for line in output.split("\n"):
         if "open" in line and "/tcp" in line:
-            findings.append({
-                "type": "Open Port",
-                "detail": line.strip(),
-                "severity": "Medium",
-                "confidence": "High",
-            })
+            findings.append(Finding(
+                type="Open Port",
+                detail=line.strip(),
+                severity="Medium",
+                confidence="High",
+            ))
     return findings

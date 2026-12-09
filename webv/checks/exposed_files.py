@@ -4,6 +4,7 @@ Deliberately read-only (GET only, no modification attempts) and limited to a
 short, well-known list — this is reconnaissance, not a full path brute-forcer.
 """
 
+from ..findings import Finding
 import re
 
 from ..http_client import WebvClient
@@ -32,20 +33,25 @@ def check_exposed_files(client: WebvClient, base_url: str) -> list:
         if res is None or res.status_code != 200:
             continue
         if signature is None or signature in res.text[:4000]:
-            findings.append({
-                "type": "Exposed Sensitive File",
-                "detail": f"Publicly reachable: /{path} (HTTP 200)",
-                "severity": "High",
-                "confidence": "Medium",
-            })
+            findings.append(Finding(
+                type="Exposed Sensitive File",
+                url=f"{base}/{path}",
+                key=path,
+                cwe=538,
+                detail=f"Publicly reachable: /{path} (HTTP 200)",
+                severity="High",
+                confidence="Medium",
+            ))
 
     res, _ = client.get(base + "/")
     if res is not None and _DIR_LISTING_RE.search(res.text[:2000]):
-        findings.append({
-            "type": "Directory Listing",
-            "detail": "Root path returns a browsable directory index.",
-            "severity": "Low",
-            "confidence": "High",
-        })
+        findings.append(Finding(
+            type="Directory Listing",
+            url=base + "/",
+            cwe=548,
+            detail="Root path returns a browsable directory index.",
+            severity="Low",
+            confidence="High",
+        ))
 
     return findings

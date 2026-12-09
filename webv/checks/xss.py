@@ -15,6 +15,7 @@ This version:
      present, html.escape(payload) absent) before reporting.
 """
 
+from ..findings import Finding
 import html as _html
 import random
 import re
@@ -83,16 +84,19 @@ def check_xss_point(client: WebvClient, point: InjectionPoint, base_payloads: li
             continue
         escaped = _html.escape(payload)
         if payload in res.text and escaped not in res.text:
-            findings.append({
-                "type": "XSS",
-                "detail": (
+            findings.append(Finding(
+                type="XSS",
+                url=point.url,
+                param=point.param,
+                cwe=79,
+                detail=(
                     f"Unescaped payload reflected via {point.method.upper()} "
                     f"{point.param}= (context: {context}): {payload}"
                 ),
-                "severity": "High" if context in ("attribute", "script") else "Medium",
-                "confidence": "High",
-                "transcript": transcript.as_dict() if transcript else None,
-            })
+                severity="High" if context in ("attribute", "script") else "Medium",
+                confidence="High",
+                transcript=transcript.as_dict() if transcript else None,
+            ))
             break  # one confirmed hit per injection point is enough
     return findings
 

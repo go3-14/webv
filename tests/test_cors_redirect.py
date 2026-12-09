@@ -14,7 +14,7 @@ def test_cors_wildcard_flagged(make_server):
     client = WebvClient()
     findings = check_cors(client, base + "/")
     assert len(findings) == 1
-    assert findings[0]["severity"] == "Medium"
+    assert findings[0].severity == "Medium"
 
 
 def test_cors_reflected_with_credentials_is_high(make_server):
@@ -30,7 +30,7 @@ def test_cors_reflected_with_credentials_is_high(make_server):
     client = WebvClient()
     findings = check_cors(client, base + "/")
     assert len(findings) == 1
-    assert findings[0]["severity"] == "High"
+    assert findings[0].severity == "High"
 
 
 def test_cors_safe_config_no_finding(make_server):
@@ -60,7 +60,7 @@ def test_open_redirect_detected(make_server):
     client = WebvClient()
     findings = check_open_redirect(client, base + "/")
     assert len(findings) == 1
-    assert findings[0]["type"] == "Open Redirect"
+    assert findings[0].type == "Open Redirect"
 
 
 def test_open_redirect_not_flagged_when_safe(make_server):
