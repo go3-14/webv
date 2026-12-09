@@ -27,7 +27,7 @@ def make_server():
 
             def _dispatch(self):
                 path = self.path.split("?", 1)[0]
-                route = routes.get(path)
+                route = routes.get(path) or routes.get("*")  # "*" = catch-all route
                 if route is None:
                     self.send_response(404)
                     self.end_headers()
