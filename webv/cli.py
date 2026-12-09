@@ -63,8 +63,10 @@ def print_checks() -> None:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="webv — Web Vulnerability Scanner",
-        epilog="Example: python main.py scan https://example.com --deep --verbose",
+        epilog="Example: webv scan https://example.com --deep --verbose",
+        prog="webv",
     )
+    parser.add_argument("--version", action="version", version=f"webv {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     scan_p = sub.add_parser("scan", help="Scan a target URL")

@@ -3,4 +3,6 @@ __pycache__/
 *.pyc
 report_*.html
 .pytest_cache/
-auth.json
+auth.json*.egg-info/
+build/
+dist/
