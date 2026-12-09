@@ -29,7 +29,18 @@ class Page:
 class Form:
     action: str
     method: str
-    fields: list[str]
+    # Every named field -> the value a browser would submit by default
+    # (hidden CSRF tokens, pre-filled inputs, selected options, ...).
+    fields: dict
+    # The subset worth injecting into (not submit buttons / file inputs).
+    fuzzable: list = field(default_factory=list)
+    enctype: str = "application/x-www-form-urlencoded"
+
+    def __post_init__(self):
+        if isinstance(self.fields, (list, tuple)):  # convenience: names only
+            self.fields = {name: "" for name in self.fields}
+        if not self.fuzzable:
+            self.fuzzable = list(self.fields)
 
 
 # Best-effort: pick up obvious fetch('/api/...')-style calls in inline <script>
@@ -41,18 +52,58 @@ def _same_origin(base: str, candidate: str) -> bool:
     return urlparse(base).netloc == urlparse(candidate).netloc
 
 
+_NON_FUZZABLE_TYPES = {"submit", "button", "image", "reset", "file"}
+
+
+def _field_default(tag) -> str | None:
+    """The value a browser would send for this field, or None if it sends nothing."""
+    name = tag.name
+    if name == "textarea":
+        return tag.get_text() or ""
+    if name == "select":
+        options = tag.find_all("option")
+        chosen = next((o for o in options if o.has_attr("selected")), options[0] if options else None)
+        if chosen is None:
+            return ""
+        return chosen.get("value", chosen.get_text(strip=True))
+    itype = (tag.get("type") or "text").lower()
+    if itype in ("checkbox", "radio"):
+        return tag.get("value", "on") if tag.has_attr("checked") else None
+    if itype in ("submit", "button", "image", "reset", "file"):
+        return tag.get("value", "")
+    return tag.get("value", "")
+
+
 def _parse_forms(soup: BeautifulSoup, page_url: str) -> list:
     forms = []
     for tag in soup.find_all("form"):
         action = urljoin(page_url, tag.get("action") or page_url)
         method = (tag.get("method") or "get").lower()
-        fields = []
+        if method not in ("get", "post"):
+            method = "get"  # e.g. method="dialog": browsers fall back to GET semantics
+        fields: dict = {}
+        fuzzable: list = []
         for inp in tag.find_all(["input", "textarea", "select"]):
-            name = inp.get("name")
-            if name:
-                fields.append(name)
+            fname = inp.get("name")
+            if not fname:
+                continue
+            itype = (inp.get("type") or "text").lower() if inp.name == "input" else inp.name
+            default = _field_default(inp)
+            if default is None:
+                # Unchecked checkbox/radio: still a valid place to inject, but
+                # a browser wouldn't send it by default.
+                if itype == "radio" and fname in fields:
+                    continue
+                default = inp.get("value", "on")
+                if fname not in fields:
+                    fields[fname] = default
+            elif fname not in fields or (itype in ("radio", "checkbox")):
+                fields[fname] = default
+            if itype not in _NON_FUZZABLE_TYPES and fname not in fuzzable:
+                fuzzable.append(fname)
         if fields:
-            forms.append(Form(action=action, method=method, fields=fields))
+            enctype = (tag.get("enctype") or "application/x-www-form-urlencoded").lower()
+            forms.append(Form(action=action, method=method, fields=fields, fuzzable=fuzzable, enctype=enctype))
     return forms
 
 

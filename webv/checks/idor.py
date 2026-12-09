@@ -14,7 +14,6 @@ cannot prove that on its own, so it's reported at Low confidence as
 """
 
 import re
-from urllib.parse import parse_qs, urlparse
 
 from ..findings import Finding
 from ..http_client import WebvClient
@@ -26,10 +25,7 @@ _NUMERIC_RE = re.compile(r"^\d+$")
 def check_idor_point(client: WebvClient, point: InjectionPoint) -> list:
     """Probe a point whose *current* value is a numeric ID: swap it for the
     adjacent ID and compare the two authenticated responses."""
-    current_value = None
-    if point.location == "query":
-        qs = parse_qs(urlparse(point.url).query)
-        current_value = (qs.get(point.param) or [None])[0]
+    current_value = point.original_value
     if not current_value or not _NUMERIC_RE.match(current_value):
         return []
 

@@ -13,7 +13,8 @@ def test_idor_flags_different_record_for_adjacent_id(make_server):
         h.wfile.write(f"profile of user {uid}".encode())
 
     base = make_server({"/profile": handler})
-    point = InjectionPoint(url=base + "/profile?id=5", method="get", param="id", location="query")
+    point = InjectionPoint(url=base + "/profile?id=5", method="get", param="id", location="query",
+                           original_value="5")
     findings = check_idor_point(WebvClient(), point)
     assert len(findings) == 1 and findings[0].confidence == "Low"
 

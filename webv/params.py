@@ -17,7 +17,15 @@ class InjectionPoint:
     method: str        # "get" or "post"
     param: str
     location: str       # "query" | "form"
-    other_fields: tuple = ()  # other field names on the same form, kept as-is when fuzzing `param`
+    # Other fields of the same form as (name, default_value) pairs, submitted
+    # unchanged while `param` is fuzzed (keeps CSRF tokens etc. valid).
+    other_fields: tuple = ()
+    # The value `param` had when discovered (query value / form default).
+    original_value: str = ""
+
+    @property
+    def other_field_names(self) -> tuple:
+        return tuple(name for name, _ in self.other_fields)
 
 
 def discover_injection_points(pages: list[Page]) -> list[InjectionPoint]:
@@ -31,23 +39,27 @@ def discover_injection_points(pages: list[Page]) -> list[InjectionPoint]:
             points.append(point)
 
     for page in pages:
-        query = parse_qs(urlparse(page.url).query)
-        for param in query:
-            add(InjectionPoint(url=page.url, method="get", param=param, location="query"))
+        query = parse_qs(urlparse(page.url).query, keep_blank_values=True)
+        for param, values in query.items():
+            add(InjectionPoint(url=page.url, method="get", param=param, location="query",
+                               original_value=values[0] if values else ""))
 
         for form in page.forms:
-            for field in form.fields:
-                others = tuple(f for f in form.fields if f != field)
+            for name in form.fuzzable:
+                others = tuple((k, v) for k, v in form.fields.items() if k != name)
                 add(InjectionPoint(
-                    url=form.action, method=form.method, param=field,
+                    url=form.action, method=form.method, param=name,
                     location="form", other_fields=others,
+                    original_value=form.fields.get(name, ""),
                 ))
 
     return points
 
 
 def _other_field_values(point: InjectionPoint) -> dict:
-    return {f: "test" for f in point.other_fields}
+    """Other form fields with their real defaults; empty visible fields get a
+    harmless filler so 'required' validation doesn't short-circuit the request."""
+    return {name: (value if value != "" else "test") for name, value in point.other_fields}
 
 
 def point_url_with_value(point: InjectionPoint, value: str) -> str:
