@@ -6,6 +6,8 @@ useful to a learner trying to understand *why* sqlmap-style tools bother with
 three different approaches instead of one.
 """
 
+import difflib
+import re
 import time
 
 from ..findings import Finding
@@ -30,13 +32,38 @@ DB_ERROR_SIGNATURES = [
     "supplied argument is not a valid mysql",
 ]
 
-# (true_suffix, false_suffix) pairs appended to a baseline value. If the page
-# differs meaningfully between the "true" and "false" version but not between
-# two "true" runs, the query is probably evaluating our injected condition.
+# (true, false) condition pairs appended to the parameter's real value, for
+# numeric and quoted-string contexts. AND-only on purpose: "OR 1=1" can turn
+# an UPDATE/DELETE into one that touches every row.
 BOOLEAN_PAIRS = [
-    (" AND 1=1", " AND 1=2"),
-    (" OR 1=1", " OR 1=2"),
+    (" AND {a}={a}", " AND {a}={b}"),                  # numeric:  id=5 AND 1=1
+    ("' AND '{a}'='{a}", "' AND '{a}'='{b}"),          # string:   name='x' AND '1'='1'
+    ("' AND {a}={a}-- -", "' AND {a}={b}-- -"),        # string, comment out the rest
 ]
+
+SIMILAR = 0.95      # "same page"
+DIFFERENT = 0.90    # "meaningfully different page"
+_VOLATILE_RE = re.compile(r"[0-9a-fA-F]{8,}|\d{4,}")  # tokens, nonces, timestamps, ids
+
+
+def _normalise(text: str, *strip: str) -> str:
+    text = text[:50_000]
+    for s in strip:
+        if s:
+            text = text.replace(s, "")
+    return _VOLATILE_RE.sub("#", text)
+
+
+def _similarity(a: str, b: str) -> float:
+    if a == b:
+        return 1.0
+    sm = difflib.SequenceMatcher(None, a, b, autojunk=False)
+    if sm.real_quick_ratio() < DIFFERENT:
+        return sm.real_quick_ratio()
+    if sm.quick_ratio() < DIFFERENT:
+        return sm.quick_ratio()
+    return sm.ratio()
+
 
 TIME_PAYLOADS = [
     "' OR SLEEP(5)-- -",      # MySQL
@@ -68,30 +95,54 @@ def _error_based(client: WebvClient, point: InjectionPoint, payloads: list):
     return None
 
 
-def _boolean_based(client: WebvClient, point: InjectionPoint, baseline_value: str = "1"):
-    for true_suffix, false_suffix in BOOLEAN_PAIRS:
-        res_true, t_true = send_point(client, point, baseline_value + true_suffix, capture=True)
-        res_false, _ = send_point(client, point, baseline_value + false_suffix)
-        res_base, _ = send_point(client, point, baseline_value)
-        if not (res_true and res_false and res_base):
-            continue
+def _boolean_based(client: WebvClient, point: InjectionPoint):
+    base_value = point.original_value or "1"
+    b1, _ = send_point(client, point, base_value)
+    b2, _ = send_point(client, point, base_value)
+    if b1 is None or b2 is None:
+        return None
+    base1, base2 = _normalise(b1.text, base_value), _normalise(b2.text, base_value)
+    if b1.status_code != b2.status_code or _similarity(base1, base2) < SIMILAR:
+        return None  # page is too unstable to compare reliably
 
-        same_as_base = res_true.text == res_base.text
-        differs_from_false = res_true.text != res_false.text
-        if same_as_base and differs_from_false:
+    def probe(suffix: str):
+        value = base_value + suffix
+        res, transcript = send_point(client, point, value, capture=True)
+        if res is None:
+            return None, None, None
+        return res.status_code, _normalise(res.text, value, base_value), transcript
+
+    for true_tpl, false_tpl in BOOLEAN_PAIRS:
+        confirmed = 0
+        transcript = None
+        # Two rounds with different constants, so a one-off fluke doesn't count.
+        for a, b in (("1", "2"), ("7", "3")):
+            t_status, t_body, t_tr = probe(true_tpl.format(a=a, b=b))
+            f_status, f_body, _ = probe(false_tpl.format(a=a, b=b))
+            if t_body is None or f_body is None:
+                break
+            true_matches_base = t_status == b1.status_code and _similarity(t_body, base1) >= SIMILAR
+            false_differs = f_status != t_status or _similarity(f_body, t_body) < DIFFERENT
+            if not (true_matches_base and false_differs):
+                break
+            confirmed += 1
+            transcript = transcript or t_tr
+        if confirmed == 2:
+            true_example = base_value + true_tpl.format(a="1", b="2")
+            false_example = base_value + false_tpl.format(a="1", b="2")
             return Finding(
                 type="SQL Injection",
                 url=point.url,
                 param=point.param,
                 cwe=89,
                 detail=(
-                    f"[boolean-based blind] {point.param}='{baseline_value}{true_suffix}' matched the "
-                    f"baseline response while '{baseline_value}{false_suffix}' did not — the condition "
-                    "is being evaluated inside a query."
+                    f"[boolean-based blind] {point.param}={true_example!r} returned the same page as the "
+                    f"original value while {point.param}={false_example!r} did not (confirmed twice) — "
+                    "the injected condition is being evaluated inside a query."
                 ),
                 severity="High",
                 confidence="Medium",
-                transcript=t_true.as_dict() if t_true else None,
+                transcript=transcript.as_dict() if transcript else None,
             )
     return None
 
