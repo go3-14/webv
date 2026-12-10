@@ -58,6 +58,7 @@ def js_crawl(client: WebvClient, start_url: str, scope: Scope, max_depth: int = 
     rendered: list[str] = []
     page_forms: dict[str, list] = {}
     api_points: dict[tuple, InjectionPoint] = {}
+    redirected_params: set[str] = set()
 
     def enqueue(raw: str, base: str, depth: int) -> None:
         full = normalize_url(urljoin(base, raw))
@@ -106,7 +107,11 @@ def js_crawl(client: WebvClient, start_url: str, scope: Scope, max_depth: int = 
                     logging.debug("JS crawl could not load %s: %s", url, e)
                     continue
                 final = normalize_url(page.url) or page.url
+                if final != url and urlsplit(url).query:
+                    redirected_params.add(url)  # e.g. /go?next=/ : keep ?next= testable
                 if final != start and not scope.allows(final):
+                    continue
+                if final in rendered:
                     continue
                 html = page.content()
                 rendered.append(final)
@@ -129,5 +134,7 @@ def js_crawl(client: WebvClient, start_url: str, scope: Scope, max_depth: int = 
         html = res.text if "html" in res.headers.get("content-type", "").lower() else ""
         pages.append(Page(url=url, status_code=res.status_code, html=html, forms=page_forms.get(url, []),
                           response=res))
+    known = {p.url for p in pages}
+    pages += [Page(url=u, status_code=302, html="") for u in sorted(redirected_params) if u not in known]
     logging.info("JS crawl rendered %d page(s) and recorded %d JSON API field(s).", len(pages), len(api_points))
     return pages, list(api_points.values())
