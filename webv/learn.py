@@ -25,6 +25,8 @@ _TOPIC_ALIASES = {
     "mixed-content": "Mixed Content",
     "sri": "Missing Subresource Integrity",
     "csrf": "Missing CSRF Token",
+    "password-forms": "Insecure Password Form",
+    "passwords": "Insecure Password Form",
 }
 
 QUICKSTART = """

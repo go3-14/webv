@@ -211,6 +211,14 @@ VULN_INFO = {
         "owasp_category": "A01:2021 — Broken Access Control",
         "practice_target": "PortSwigger Web Security Academy — CSRF labs — https://portswigger.net/web-security/csrf",
     },
+    "Insecure Password Form": {
+        "description": "A login or sign-up form sends the password insecurely: over unencrypted HTTP, or in the URL via a GET request.",
+        "risk": "Over HTTP anyone on the same Wi-Fi or network path can capture the password. With GET the password is stored in browser history, server/proxy access logs and Referer headers.",
+        "fix": "Serve the page and submit the form over HTTPS only, and always use method=\"post\" for credentials.",
+        "how_detected": "Every form containing an <input type=\"password\"> was checked for an http:// page or action URL and for a non-POST method.",
+        "owasp_category": "A02:2021 — Cryptographic Failures",
+        "practice_target": "OWASP Juice Shop — inspect its login flow in your browser's network tab to see how credentials should travel",
+    },
 }
 
 

@@ -58,6 +58,7 @@ def _registry() -> list[CheckSpec]:
     from .idor import check_idor_point
     from .info_disclosure import check_info_disclosure
     from .mixed_content import check_mixed_content
+    from .password_forms import check_password_forms
     from .redirect import check_open_redirect, check_open_redirect_point
     from .sqli import check_sql_point
     from .sri import check_sri
@@ -85,6 +86,8 @@ def _registry() -> list[CheckSpec]:
                   "Third-party scripts/styles without Subresource Integrity", topic="Missing Subresource Integrity"),
         CheckSpec("csrf", "response", lambda ctx, res: check_csrf_forms(res),
                   "POST forms without an anti-CSRF token", topic="Missing CSRF Token"),
+        CheckSpec("password_forms", "response", lambda ctx, res: check_password_forms(res),
+                  "Password forms over HTTP or submitted via GET", topic="Insecure Password Form"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),

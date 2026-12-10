@@ -124,3 +124,12 @@ def test_csrf_meta_token_counts():
     from webv.checks.csrf import check_csrf_forms
     body = '<meta name="csrf-token" content="abc"><form method="post"><input name="email"></form>'
     assert check_csrf_forms(make_response(body=body)) == []
+
+
+def test_password_form_over_http_and_get():
+    from webv.checks.password_forms import check_password_forms
+    body = '<form action="/login"><input name="u"><input type="password" name="p"></form>'
+    keys = _keys(check_password_forms(make_response(body=body, url="http://app.test/")))
+    assert keys == {"cleartext", "get-method"}
+    good = '<form method="post" action="/login"><input type="password" name="p"></form>'
+    assert check_password_forms(make_response(body=good)) == []
