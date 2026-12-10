@@ -1,6 +1,8 @@
 import json
+import os
+import stat
 
-from webv.external.nuclei import build_command, parse_nuclei, rate_for_delay
+from webv.external.nuclei import build_command, parse_nuclei, rate_for_delay, write_header_file
 
 LINE = json.dumps({
     "template-id": "git-config", "matched-at": "http://h/.git/config", "host": "http://h",
@@ -18,11 +20,22 @@ def test_parse_jsonl():
 
 
 def test_command_is_safe_by_default():
-    cmd = build_command("http://h/", {"Authorization": "Bearer x"}, "http://127.0.0.1:8080", 5)
+    cmd = build_command("http://h/", "/tmp/h.txt", "http://127.0.0.1:8080", 5)
     assert cmd[cmd.index("-severity") + 1] == "medium,high,critical"
     assert "intrusive" in cmd[cmd.index("-exclude-tags") + 1] and "dos" in cmd[cmd.index("-exclude-tags") + 1]
-    assert ["-H", "Authorization: Bearer x"] == cmd[cmd.index("-H"):cmd.index("-H") + 2]
+    assert ["-H", "/tmp/h.txt"] == cmd[cmd.index("-H"):cmd.index("-H") + 2]
     assert cmd[cmd.index("-proxy") + 1] == "http://127.0.0.1:8080" and cmd[cmd.index("-rate-limit") + 1] == "5"
+
+
+def test_credentials_go_in_a_private_file_not_argv():
+    assert write_header_file({}) is None
+    path = write_header_file({"Authorization": "Bearer x", "Cookie": "s=1"})
+    try:
+        assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
+        assert open(path).read() == "Authorization: Bearer x\nCookie: s=1\n"
+        assert not any("Bearer" in a for a in build_command("http://h/", path))
+    finally:
+        os.unlink(path)
 
 
 def test_slow_delay_still_rate_limits_nuclei():

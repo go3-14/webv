@@ -13,7 +13,9 @@ from __future__ import annotations
 import json
 import logging
 import math
+import os
 import subprocess
+import tempfile
 
 from ..findings import Finding
 from .dependencies import check_tool
@@ -24,13 +26,15 @@ EXCLUDED_TAGS = "dos,fuzz,intrusive,bruteforce"
 _SEVERITY = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low", "info": "Info"}
 
 
-def build_command(url: str, headers: dict | None = None, proxy: str | None = None,
+def build_command(url: str, header_file: str | None = None, proxy: str | None = None,
                   rate: int | None = None, rate_period: int | None = None) -> list[str]:
-    """`rate` requests per `rate_period` seconds (default: per second)."""
+    """`rate` requests per `rate_period` seconds (default: per second).
+    Headers come from `header_file` (one per line), never the command line,
+    where other users on the machine could read session tokens via `ps`."""
     cmd = ["nuclei", "-u", url, "-jsonl", "-silent", "-no-color", "-disable-update-check",
            "-severity", SEVERITIES, "-exclude-tags", EXCLUDED_TAGS, "-timeout", "10"]
-    for name, value in (headers or {}).items():
-        cmd += ["-H", f"{name}: {value}"]
+    if header_file:
+        cmd += ["-H", header_file]
     if proxy:
         cmd += ["-proxy", proxy]
     if rate:
@@ -38,6 +42,18 @@ def build_command(url: str, headers: dict | None = None, proxy: str | None = Non
         if rate_period and rate_period > 1:
             cmd += ["-rate-limit-duration", f"{rate_period}s"]
     return cmd
+
+
+def write_header_file(headers: dict) -> str | None:
+    """Write headers to a private (0600) temp file for nuclei's `-H <file>`.
+    The caller deletes it. Returns None when there are no headers."""
+    if not headers:
+        return None
+    fd, path = tempfile.mkstemp(prefix="webv-nuclei-", suffix=".txt")
+    with os.fdopen(fd, "w") as f:
+        for name, value in headers.items():
+            f.write(f"{name}: {value}\n")
+    return path
 
 
 def rate_for_delay(delay: float) -> tuple[int | None, int | None]:
@@ -97,9 +113,10 @@ def nuclei_check(ctx) -> list:
         headers["Cookie"] = cookie
     rate, period = rate_for_delay(cfg.delay)
     logging.info("Running Nuclei (up to %ds)...", MAX_TIME_SECONDS)
+    header_file = write_header_file(headers)
     try:
-        res = subprocess.run(build_command(cfg.url, headers, cfg.proxy, rate, period), capture_output=True, text=True,
-                             timeout=MAX_TIME_SECONDS)
+        res = subprocess.run(build_command(cfg.url, header_file, cfg.proxy, rate, period), capture_output=True,
+                             text=True, timeout=MAX_TIME_SECONDS)
     except subprocess.TimeoutExpired as e:
         logging.warning("Nuclei hit the %ds limit; keeping the results it produced.", MAX_TIME_SECONDS)
         out = e.stdout.decode() if isinstance(e.stdout, bytes) else (e.stdout or "")
@@ -107,4 +124,7 @@ def nuclei_check(ctx) -> list:
     except OSError as e:
         logging.warning("Could not run nuclei: %s", e)
         return []
+    finally:
+        if header_file:
+            os.unlink(header_file)
     return parse_nuclei(res.stdout)
