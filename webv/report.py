@@ -5,6 +5,7 @@ never render as live HTML in the report itself.
 """
 
 from datetime import datetime
+from pathlib import Path
 
 from jinja2 import Environment
 
@@ -126,7 +127,18 @@ def overall_risk(vulns: list[Finding]) -> str:
     return str(max(f.severity for f in vulns))
 
 
-def generate_report(vulns: list[Finding], url: str, mode: str, endpoints: list) -> str:
+def resolve_output_path(output: str | None, extension: str = "html") -> Path:
+    """`output` may be None (cwd), a directory, or a file path."""
+    default_name = f"report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{extension}"
+    if not output:
+        return Path(default_name)
+    path = Path(output).expanduser()
+    if path.is_dir() or output.endswith(("/", "\\")):
+        return path / default_name
+    return path
+
+
+def generate_report(vulns: list[Finding], url: str, mode: str, endpoints: list, output: str | None = None) -> str:
     vulns = sort_findings(vulns)
     high = sum(1 for v in vulns if v.severity >= Severity.HIGH)
     medium = sum(1 for v in vulns if v.severity == Severity.MEDIUM)
@@ -134,8 +146,8 @@ def generate_report(vulns: list[Finding], url: str, mode: str, endpoints: list) 
 
     enriched = [{**v.to_dict(), "info": get_info(v.type)} for v in vulns]
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    filename = f"report_{timestamp}.html"
+    path = resolve_output_path(output, "html")
+    path.parent.mkdir(parents=True, exist_ok=True)
 
     html = _TEMPLATE.render(
         url=url,
@@ -149,7 +161,5 @@ def generate_report(vulns: list[Finding], url: str, mode: str, endpoints: list) 
         vulns=enriched,
     )
 
-    with open(filename, "w", encoding="utf-8") as f:
-        f.write(html)
-
-    return filename
+    path.write_text(html, encoding="utf-8")
+    return str(path)

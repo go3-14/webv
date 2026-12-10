@@ -98,6 +98,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--delay", type=float, default=0.0, help="Seconds to wait between requests (politeness)")
     scan_p.add_argument("--max-depth", type=int, default=2)
     scan_p.add_argument("--max-pages", type=int, default=25)
+    scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
     scan_p.add_argument("--checks", help="Comma-separated allow-list of checks to run (see `webv checks`)")
     scan_p.add_argument("--skip-checks", help="Comma-separated checks to skip")
     scan_p.add_argument("--i-have-permission", action="store_true", help="Skip the interactive authorization prompt")
@@ -145,6 +146,7 @@ def main(argv=None) -> int:
             max_pages=args.max_pages, enable_idor=args.enable_idor, auth=auth,
             i_have_permission=args.i_have_permission,
             checks=_csv_set(args.checks), skip_checks=_csv_set(args.skip_checks),
+            output=args.output,
         )
         try:
             select_checks(mode, only=config.checks, skip=config.skip_checks)

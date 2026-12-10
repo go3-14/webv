@@ -55,7 +55,8 @@ def run_scan(config: ScanConfig) -> str | None:
     result = execute_scan(config)
     if result is None:
         return None
-    report_path = generate_report(result.findings, result.target, result.mode.upper(), result.endpoints)
+    report_path = generate_report(result.findings, result.target, result.mode.upper(), result.endpoints,
+                                  output=config.output)
     logging.info("Scan complete. %d finding(s) found.", len(result.findings))
     logging.info("Report saved: %s", report_path)
     return report_path

@@ -54,6 +54,7 @@ class ScanConfig:
     use_playwright: bool = False
     auth: AuthConfig | None = None
     i_have_permission: bool = False
+    output: str | None = None  # report file or directory
 
     @property
     def is_fast(self) -> bool:
