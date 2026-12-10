@@ -13,3 +13,6 @@ webv-reports/
 
 # credentials for authenticated scans — never commit
 auth.json
+
+# benchmark reports
+benchmark/out/

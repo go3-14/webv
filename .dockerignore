@@ -8,3 +8,4 @@ report_*
 webv-reports/
 auth.json
 tests/
+benchmark/

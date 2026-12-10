@@ -1,0 +1,10 @@
+{
+    "_comment": "Benchmark-only credentials for the local DVWA container (its well-known defaults).",
+    "login_url": "http://127.0.0.1:4280/login.php",
+    "username_field": "username",
+    "password_field": "password",
+    "username": "admin",
+    "password": "password",
+    "extra_fields": {"Login": "Login"},
+    "success_indicator": "Logout"
+}
