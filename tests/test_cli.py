@@ -71,3 +71,22 @@ def test_fail_on_threshold(make_server, tmp_path):
     assert main(common + ["--fail-on", "high"]) == 1
     assert main(common + ["--fail-on", "critical"]) == EXIT_OK
     assert main([*common[:-2], "--checks", "headers", "-o", str(tmp_path) + "/", "--fail-on", "medium"]) == EXIT_OK
+
+
+def test_json_to_stdout_is_clean(make_server, capsys):
+    import json
+    base = _ok_server(make_server)
+    rc = main(["scan", base + "/", "--fast", "--i-have-permission", "--checks", "headers", "-q",
+               "-f", "json", "-o", "-"])
+    assert rc == EXIT_OK
+    captured = capsys.readouterr()
+    data = json.loads(captured.out)  # nothing but the JSON document on stdout
+    assert data["target"] == base + "/"
+    assert "Overall risk" in captured.err
+
+
+def test_summary_printed(make_server, tmp_path, capsys):
+    base = _ok_server(make_server)
+    main(["scan", base + "/", "--fast", "--i-have-permission", "--checks", "headers", "-o", str(tmp_path) + "/"])
+    out = capsys.readouterr().out
+    assert "Overall risk: Low" in out and "Missing Header" in out and "Report:" in out

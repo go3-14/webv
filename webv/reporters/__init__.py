@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sys
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -57,6 +58,10 @@ def output_paths(output: str | None, formats: list[str], stamp: str | None = Non
 
 
 def write_reports(result: ScanResult, formats: list[str], output: str | None = None) -> list[Path]:
+    if output == "-":  # stream the single requested format to stdout
+        sys.stdout.write(REPORTERS[formats[0]][1](result))
+        sys.stdout.flush()
+        return []
     written = []
     for fmt, path in output_paths(output, formats).items():
         path.parent.mkdir(parents=True, exist_ok=True)

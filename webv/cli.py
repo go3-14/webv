@@ -13,6 +13,7 @@ from .learn import print_quickstart, print_topic
 from .payloads import add_payload, list_payloads
 from .reporters import available_formats, parse_formats
 from .scanner import run_scan
+from .summary import print_summary
 
 # Exit codes (stable, for scripts and CI).
 EXIT_OK = 0
@@ -31,8 +32,8 @@ def exit_code_for(result, fail_on: str) -> int:
     return EXIT_OK
 
 
-def setup_logging(verbose: bool = False) -> None:
-    level = logging.DEBUG if verbose else logging.INFO
+def setup_logging(verbose: bool = False, quiet: bool = False) -> None:
+    level = logging.DEBUG if verbose else logging.WARNING if quiet else logging.INFO
     logging.basicConfig(level=level, format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S",
                         force=True)
     # httpx/httpcore log every request at INFO, which buries webv's own output.
@@ -51,9 +52,7 @@ def print_banner() -> None:
 
    Web Vulnerability Scanner (webv) v{version}
 """
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8")
-    print(banner.format(version=__version__))
+    print(banner.format(version=__version__), file=sys.stderr)
 
 
 def _confirm_authorization(skip_prompt: bool) -> bool:
@@ -103,7 +102,8 @@ def build_parser() -> argparse.ArgumentParser:
     mode_g = scan_p.add_mutually_exclusive_group()
     mode_g.add_argument("--fast", action="store_true", help="Fast mode: baseline checks only, no crawl/external tools")
     mode_g.add_argument("--deep", action="store_true", help="Deep mode: crawl + fuzz every discovered param + Nikto + Nmap")
-    scan_p.add_argument("--verbose", action="store_true")
+    scan_p.add_argument("-v", "--verbose", action="store_true", help="Debug logging")
+    scan_p.add_argument("-q", "--quiet", action="store_true", help="Only warnings, errors and the final summary")
     scan_p.add_argument("--explain", action="store_true", help="Print a short explanation before each check runs")
     scan_p.add_argument("--auth", help="Path to an auth.json for authenticated scanning")
     scan_p.add_argument("--enable-idor", action="store_true", help="Also run the (conservative, auth-required) IDOR heuristic")
@@ -142,12 +142,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
-    print_banner()
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = build_parser()
     args = parser.parse_args(argv)
+    quiet = getattr(args, "quiet", False)
+    if not quiet and args.command in ("scan", "quickstart", None) and sys.stderr.isatty():
+        print_banner()
 
     if args.command == "scan":
-        setup_logging(verbose=args.verbose)
+        setup_logging(verbose=args.verbose, quiet=args.quiet)
         if not _confirm_authorization(args.i_have_permission):
             logging.error("Authorization not confirmed. Aborting.")
             return EXIT_ERROR
@@ -169,12 +174,16 @@ def main(argv=None) -> int:
         try:
             select_checks(mode, only=config.checks, skip=config.skip_checks)
             config.formats = parse_formats(args.format)
+            if args.output == "-" and len(config.formats) != 1:
+                raise ValueError("-o - (stdout) needs exactly one --format")
         except ValueError as e:
             logging.error("%s", e)
             return EXIT_ERROR
         result = run_scan(config)
         if result is None:
             return EXIT_ERROR
+        # When the report itself goes to stdout, keep stdout clean for piping.
+        print_summary(result, stream=sys.stderr if args.output == "-" else sys.stdout)
         return exit_code_for(result, args.fail_on)
 
     elif args.command == "add":
