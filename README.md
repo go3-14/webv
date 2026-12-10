@@ -1,198 +1,254 @@
 # webv — Web Vulnerability Scanner
 
-A command-line vulnerability scanner built to **learn appsec by using it**.
-It isn't trying to compete with Burp Suite, ZAP, or Nessus — every finding
-it produces explains what the bug is, why it matters, exactly how webv
-detected it, and where you can go practice that exact class of bug legally.
+A command-line scanner for testing **your own** web applications: locally,
+against a preview deploy, or in CI. It crawls your site, finds every form
+field, query/path parameter and JSON API field, and tests them for the
+common bug classes. It writes reports for humans (HTML, Markdown) and for
+machines (JSON, SARIF for GitHub code scanning).
 
-## Table of Contents
+webv also teaches: every finding explains what the bug is, why it matters,
+how webv detected it, how to fix it, its OWASP Top 10 category and CWE, and
+a legal place to practice exploiting it.
+
+> Only scan systems you own or have written permission to test. webv asks
+> for confirmation before every scan.
+
+## Contents
 
 - [Quick start](#quick-start)
-- [Features](#features)
+- [What it checks](#what-it-checks)
 - [Installation](#installation)
-- [Usage](#usage)
-  - [Scanning](#scanning)
-  - [Authenticated scanning](#authenticated-scanning)
-  - [Learning / payloads](#learning--payloads)
-- [Output](#output)
-- [Project structure](#project-structure)
-- [Notes](#notes)
-- [Disclaimer](#disclaimer)
-- [Author](#author)
+- [Scanning](#scanning)
+- [Authenticated scanning](#authenticated-scanning)
+- [APIs and single-page apps](#apis-and-single-page-apps)
+- [Reports, exit codes and CI](#reports-exit-codes-and-ci)
+- [Configuration file](#configuration-file)
+- [Learning mode](#learning-mode)
+- [Development](#development)
 
 ## Quick start
 
 ```bash
-git clone https://github.com/go3-14/webv.git
-cd webv
-python3 -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
-
-python main.py quickstart          # guided first-scan walkthrough
-python main.py scan <url> --fast   # a result in seconds
+pip install -e .                    # from a clone; installs the `webv` command
+webv quickstart                     # guided first-scan walkthrough
+webv scan http://localhost:3000     # crawl + test, writes report_<timestamp>.html
 ```
 
-## Features
+## What it checks
 
-**Detection**
-- Dynamic injection-point discovery — crawls the site and parses every
-  `<form>` field and query param, instead of only testing a hardcoded
-  `?q=`/`?id=`
-- Context-aware XSS — classifies *where* a payload reflects (HTML body /
-  tag attribute / `<script>` block) and shapes the payload accordingly
-- SQL injection via three techniques: error-based, boolean-based blind, and
-  time-based blind (deep mode)
-- Missing security headers, insecure cookies, clickjacking, CORS
-  misconfiguration, open redirect, SSL/TLS issues
-- Exposed sensitive files (`.git`, `.env`, backups) and directory listing
-- A conservative, auth-gated IDOR heuristic and a passive SSRF
-  parameter flagger
-- Custom payload support (XSS, SQLi) via `payloads.json`
+Run `webv checks` for the full list. Every check can be picked with
+`--checks` or turned off with `--skip-checks`.
 
-**Learning**
-- Every report finding explains **how it was detected**, tags its OWASP
-  Top 10 (2021) category, and links a legal practice target for that bug
-- `webv learn <topic>` — a short lesson on any vuln class, no scan required
-- `webv quickstart` — a guided first-scan walkthrough
-- An authorization confirmation prompt before every scan
+| Kind | Checks |
+|------|--------|
+| **Passive** (every crawled page) | missing security headers, cookie flags, clickjacking, CSP and HSTS strength, info disclosure (versions, stack traces, debug pages), mixed content, missing SRI, CSRF-less POST forms, insecure password forms, vulnerable JS libraries |
+| **Site** (once per target) | HTTPS/certificate, TLS 1.0/1.1, HTTP→HTTPS redirect, CORS misconfiguration, open redirect, exposed files (`.git`, `.env`, backups, actuator, phpinfo, …, with soft-404 detection), risky HTTP methods, Host header injection, `security.txt`, Nikto/Nmap if installed |
+| **Active** (every injection point) | context-aware reflected XSS, SQL injection (error, boolean and time-based), SSTI, path traversal, open redirect params, OS command injection (deep mode), passive SSRF flagging, IDOR (opt-in, authenticated only) |
 
-**Scanning modes**
-| Mode | What it does |
-|------|---------------|
-| `--fast` | Baseline checks only — no crawl, no external tools. Seconds. |
-| *(default)* | Adds Nikto, if installed. |
-| `--deep` | Crawls the site, fuzzes every discovered form field/query param, adds Nikto + Nmap if installed. |
-
-**Auth**
-- Static cookie/header, or a form-login flow — applied once and reused
-  across the whole scan via `--auth auth.json`
+Findings are de-duplicated: a missing header shows up once, with a list of
+the pages it was seen on, not once per page.
 
 ## Installation
 
 ```bash
-git clone https://github.com/go3-14/webv.git
-cd webv
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+git clone https://github.com/go3-14/webv.git && cd webv
+python3 -m venv venv && source venv/bin/activate
+pip install -e .              # Python 3.10+
+pip install -e '.[js]' && playwright install chromium   # optional: --js crawling
 ```
 
-Optional external tools (used in normal/deep modes, skipped gracefully if
-missing):
+Nikto and Nmap are optional. webv uses them if they are installed and skips
+them otherwise:
 
 ```bash
-sudo apt update
-sudo apt install nmap nikto
+sudo apt install nikto nmap
 ```
 
-Optional, for crawling JS-rendered pages in `--deep` mode:
+There is also a `Dockerfile` that bundles both tools.
+
+## Scanning
 
 ```bash
-pip install playwright && playwright install chromium
+webv scan <url> --fast          # seconds: no crawl, passive checks + ?q=/?id= probes
+webv scan <url>                 # normal: crawl depth 1, test every discovered param
+webv scan <url> --deep          # deeper crawl, time-based SQLi / command injection, Nmap
 ```
 
-## Usage
+Ctrl+C stops the scan and still writes a partial report.
 
-New to this? Start here:
+**Scope and safety**
+
+| Flag | Effect |
+|------|--------|
+| `--include REGEX` / `--exclude REGEX` | limit which URLs are crawled and tested (repeatable) |
+| `--scope-subdomains` | also crawl subdomains of the target |
+| `--read-only` | never submit POST forms; only GET parameters are fuzzed (for production) |
+| `--no-default-excludes` | also follow logout/delete-style links (skipped by default so the scan doesn't log itself out or delete data) |
+| `--no-sitemap` / `--respect-robots` | don't seed the crawl from `sitemap.xml` / treat `robots.txt` Disallow rules as out of scope |
+| `--max-depth N` / `--max-pages N` | crawl limits |
+
+webv never sends PUT, PATCH or DELETE requests.
+
+**HTTP options**
+
+| Flag | Effect |
+|------|--------|
+| `-H 'Name: value'` / `--cookie 'a=1; b=2'` | extra headers and cookies on every request |
+| `--proxy http://127.0.0.1:8080` | route traffic through Burp or ZAP |
+| `-k` / `--insecure` | accept self-signed certificates (local dev) |
+| `--rate N` or `--delay S` | throttle to N requests per second |
+| `--concurrency N`, `--timeout S`, `--retries N`, `--user-agent UA` | tuning |
+
+429/503 responses are retried with backoff, and `Retry-After` is honoured.
+
+## Authenticated scanning
+
+Put credentials in `auth.json` (it is git-ignored; see
+[`auth.json.example`](auth.json.example)) and check them first:
 
 ```bash
-python main.py quickstart
+webv login-test --auth auth.json http://localhost:3000
+webv scan http://localhost:3000 --auth auth.json --deep --enable-idor
 ```
 
-### Scanning
+Static credentials:
 
-```bash
-python main.py scan <url>              # normal mode
-python main.py scan <url> --fast       # quick, no crawl/external tools
-python main.py scan <url> --deep       # crawl + fuzz every discovered param
+```json
+{"cookie": "session=abc123"}
+{"bearer": "eyJhbGciOi..."}
+{"headers": {"X-Api-Key": "..."}}
 ```
 
-You'll be asked to confirm you're authorized to scan the target. Skip the
-prompt in scripts with `--i-have-permission`.
+HTML form login. webv loads the login page first and also submits its hidden
+fields, so CSRF-protected logins work:
 
-Other scan flags: `--verbose` (debug logging), `--explain` (narrate each
-check as it runs), `--concurrency N` and `--delay N` (throttle fuzzing),
-`--max-depth N` / `--max-pages N` (crawl limits), `--enable-idor` (opt in to
-the auth-gated IDOR heuristic).
+```json
+{
+  "login_url": "http://localhost:8000/accounts/login/",
+  "username_field": "username", "password_field": "password",
+  "username": "tester", "password": "s3cret",
+  "success_indicator": "Log out"
+}
+```
 
-### Authenticated scanning
-
-Create an `auth.json` (see [`auth.json.example`](auth.json.example)):
+JSON API login that returns a token (e.g. OWASP Juice Shop):
 
 ```json
 {
   "login_url": "http://localhost:3000/rest/user/login",
-  "username_field": "email",
-  "password_field": "password",
-  "username": "test@example.com",
-  "password": "test1234",
-  "success_indicator": "authentication"
+  "login_format": "json",
+  "username_field": "email", "password_field": "password",
+  "username": "test@example.com", "password": "test1234",
+  "token_path": "authentication.token"
 }
 ```
 
-Or for a static credential: `{"cookie": "session=abc123"}`
+If the session expires during a scan (an HTTP 401, a redirect to the login
+page, or the text in `logged_out_indicator`), webv logs in again
+automatically. Unknown keys in `auth.json` are rejected so typos don't go
+unnoticed.
+
+## APIs and single-page apps
+
+- `--openapi spec.json` (a file or a URL; YAML needs PyYAML) tests every query
+  parameter, path parameter and JSON-body field documented in an OpenAPI 3 or
+  Swagger 2 spec. Only GET and POST operations are used.
+- `--js` renders pages in headless Chromium. It finds links and forms built
+  by JavaScript, and turns the app's XHR/fetch calls into test targets: GET
+  URLs are crawled and JSON POST bodies are fuzzed field by field. Without
+  Playwright, webv falls back to the normal crawler.
+
+## Reports, exit codes and CI
 
 ```bash
-python main.py login-test --auth auth.json <url>   # verify it works first
-python main.py scan <url> --auth auth.json --deep --enable-idor
+webv scan <url> -f html,json,sarif,md -o reports/   # several formats at once
+webv scan <url> -f json -o - | jq .                 # report to stdout
 ```
 
-### Learning / payloads
+- **HTML**: severity filter, search, request/response transcripts and a
+  lesson per finding.
+- **JSON**: a stable schema (`schema_version`).
+- **SARIF 2.1.0**: upload it to GitHub code scanning.
+- **Markdown**: for PR comments.
+
+A severity summary is always printed at the end.
+
+**Exit codes**
+
+| Code | Meaning |
+|------|---------|
+| `0` | no findings at or above `--fail-on` |
+| `1` | findings at or above `--fail-on` |
+| `2` | error: bad usage, target unreachable, permission not confirmed |
+| `130` | interrupted (a partial report was written) |
+
+**Baselines.** Accept known issues so CI only fails on new ones:
 
 ```bash
-python main.py learn xss          # short lesson on a vuln class
-python main.py add --type xss --payload "<svg onload=alert(1)>"
-python main.py list
+webv scan <url> --write-baseline .webv-baseline.json --i-have-permission
+webv scan <url> --baseline .webv-baseline.json --fail-on medium --i-have-permission
+webv baseline create --from report.json   # or build one from an existing JSON report
 ```
 
-## Output
+**GitHub Actions.** Use the bundled composite action; see
+[`examples/github-workflow.yml`](examples/github-workflow.yml):
 
-Generates `report_<timestamp>.html` containing:
-
-- Overall risk + High/Medium/Low counts
-- Discovered endpoints (normal/deep mode)
-- Every finding, enriched with a "how this was detected" explanation, its
-  OWASP category, a legal practice-target link, and an expandable raw
-  request/response transcript
-
-## Project structure
-
-```text
-main.py                     # thin entry point
-webv/
-  cli.py                     # argparse entry
-  config.py                  # ScanConfig / AuthConfig
-  http_client.py             # shared session, auth, rate limiting
-  auth.py                    # auth.json loading + login-test
-  crawler.py                 # same-origin BFS crawl, <form> parsing
-  params.py                  # injection point discovery from crawled pages
-  scanner.py                 # orchestrates checks -> report
-  report.py                  # Jinja2 HTML report (autoescaped)
-  learn.py                   # `learn` / `quickstart` commands
-  payloads.py                # payloads.json load/save
-  knowledge_base.py          # description/risk/fix/how-detected/OWASP tag/practice target
-  checks/                    # one module per vulnerability class
-  external/                  # nikto.py / nmap.py / dependency checks
-tests/                       # pytest unit tests, local HTTP fixtures only
-payloads.json
-requirements.txt
+```yaml
+- uses: go3-14/webv@master
+  with:
+    target: http://localhost:3000
+    i-have-permission: "true"
+    fail-on: high
 ```
 
-## Notes
+## Configuration file
 
-- Fast mode skips crawling and external tools for speed.
-- Deep mode crawls, fuzzes every discovered form field/query param, and
-  runs Nikto/Nmap if installed.
-- The IDOR check only runs with `--enable-idor` **and** a working
-  authenticated session — findings are reported at Low confidence and
-  always need manual confirmation.
-- The SSRF check is a passive heuristic (parameter name/shape only) — it
-  never attempts to actually reach internal/metadata endpoints.
+`webv init` writes a starter `webv.toml`. webv reads `./webv.toml`
+automatically, or another file given with `-c`. Every scan option can be set
+in its `[scan]` table, and command-line flags override it:
+
+```toml
+[scan]
+target = "http://localhost:3000"
+mode = "normal"
+format = ["html", "sarif"]
+fail_on = "high"
+exclude = ["/admin/reset"]
+baseline = ".webv-baseline.json"
+```
+
+The authorization confirmation can't be skipped from the config file. Pass
+`--i-have-permission` explicitly.
+
+## Learning mode
+
+```bash
+webv learn list               # every topic
+webv learn xss                # short lesson: what, why, how to fix, where to practice
+webv scan <url> --explain     # narrate each check as it runs
+webv add --type xss --payload '<svg onload=alert(1)>'   # custom payloads
+webv list
+```
+
+Custom payloads go to `~/.config/webv/payloads.json` (or `$WEBV_PAYLOADS`)
+and are merged with the built-in ones.
+
+## Development
+
+```bash
+pip install -e '.[dev]'
+ruff check .
+pytest              # never touches the network: tests use local throwaway servers
+```
+
+To add a check, write a module in `webv/checks/`, register it in
+`webv/checks/__init__.py`, and add a `knowledge_base.VULN_INFO` entry. See
+`CLAUDE.md` for the architecture.
 
 ## Disclaimer
 
-This tool is intended for educational purposes only.
-Do not scan systems without proper authorization.
+webv is for testing applications you own or are authorized to test, and for
+learning. Scanning systems without permission is illegal in most places.
 
 ## Author
 
