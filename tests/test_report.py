@@ -96,3 +96,13 @@ def test_markdown_report_escapes_pipes_and_summarises():
     assert "## webv scan" in md and "| 🔴 High | XSS |" in md
     assert "a\\|b" in md
     assert "✅ No findings." in render_markdown(_result())
+
+
+def test_html_report_shows_location_cwe_and_seen_on():
+    f = Finding(type="Missing Header", detail="CSP", severity="Low", confidence="High", url="http://x/a",
+                key="Content-Security-Policy", site_wide=True, cwe=693, also_seen_on=["http://x/b"])
+    r = _result([f])
+    r.interrupted = True
+    html = render_html(r)
+    assert "CWE-693" in html and "Also seen on 1 other page" in html and "http://x/b" in html
+    assert "interrupted" in html and 'data-sev="low"' in html

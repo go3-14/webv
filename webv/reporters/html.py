@@ -18,105 +18,147 @@ _TEMPLATE = _ENV.from_string("""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>WebV Report — {{ url }}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>webv report — {{ url }}</title>
 <style>
-body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; }
-.header { background: #1e293b; padding: 20px; text-align: center; border-bottom: 2px solid #334155; }
-.container { padding: 20px; max-width: 980px; margin: 0 auto; }
-.card { background: #1e293b; padding: 15px; margin: 15px 0; border-radius: 10px;
-        box-shadow: 0 4px 10px rgba(0,0,0,0.3); border-left: 4px solid #475569; }
-.card.high   { border-left-color: #ef4444; }
-.card.medium { border-left-color: #f59e0b; }
-.card.low    { border-left-color: #22c55e; }
-.card.critical { border-left-color: #a21caf; }
-.badge { padding: 3px 10px; border-radius: 5px; font-weight: bold; font-size: 0.85em; }
-.high   { background: #ef4444; }
-.medium { background: #f59e0b; color: #000; }
-.low    { background: #22c55e; color: #000; }
-.critical { background: #a21caf; }
-.info, .none { background: #64748b; }
-.summary { display: flex; gap: 20px; margin-bottom: 20px; }
-.box { flex: 1; padding: 20px; border-radius: 10px; text-align: center; font-size: 1.4em; font-weight: bold; }
-.box.high   { background: #7f1d1d; }
-.box.medium { background: #78350f; }
-.box.low    { background: #14532d; }
-ul { line-height: 1.8; }
-code { background: #0f172a; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; word-break: break-all; }
-.tag { display: inline-block; background: #334155; color: #cbd5e1; padding: 2px 8px; border-radius: 12px;
-       font-size: 0.78em; margin-left: 6px; }
-.legend { font-size: 0.85em; color: #94a3b8; margin-top: 10px; }
-.learn { background: #0f172a; border-radius: 8px; padding: 10px 14px; margin-top: 10px; }
-.learn a { color: #60a5fa; }
-details { margin-top: 10px; }
-summary { cursor: pointer; color: #94a3b8; }
-pre { background: #0f172a; padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 0.82em; }
+:root { --bg:#0f172a; --panel:#1e293b; --line:#334155; --text:#e2e8f0; --muted:#94a3b8;
+        --critical:#a21caf; --high:#ef4444; --medium:#f59e0b; --low:#22c55e; --info:#64748b; }
+* { box-sizing: border-box; }
+body { font-family: system-ui, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; }
+a { color: #60a5fa; }
+.header { background: var(--panel); padding: 20px; border-bottom: 2px solid var(--line); }
+.header .inner, .container { max-width: 1040px; margin: 0 auto; }
+.container { padding: 20px; }
+.meta { color: var(--muted); font-size: .9em; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.banner { background: #78350f; padding: 10px 14px; border-radius: 8px; margin-top: 12px; }
+.summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 16px 0; }
+.box { padding: 14px; border-radius: 10px; text-align: center; font-weight: bold; background: var(--panel);
+       border-top: 4px solid var(--info); cursor: pointer; user-select: none; }
+.box .n { font-size: 1.8em; display: block; }
+.box.off { opacity: .35; }
+.box.critical { border-color: var(--critical); } .box.high { border-color: var(--high); }
+.box.medium { border-color: var(--medium); } .box.low { border-color: var(--low); }
+.toolbar { display: flex; gap: 10px; align-items: center; margin: 8px 0 4px; }
+.toolbar input { flex: 1; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line);
+                 background: var(--panel); color: var(--text); }
+.card { background: var(--panel); padding: 14px 16px; margin: 12px 0; border-radius: 10px;
+        border-left: 4px solid var(--info); }
+.card.critical { border-left-color: var(--critical); } .card.high { border-left-color: var(--high); }
+.card.medium { border-left-color: var(--medium); } .card.low { border-left-color: var(--low); }
+.card h3 { margin: 0 0 6px; font-size: 1.05em; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.badge { padding: 2px 9px; border-radius: 5px; font-weight: bold; font-size: .8em; color: #fff; }
+.badge.critical { background: var(--critical); } .badge.high { background: var(--high); }
+.badge.medium { background: var(--medium); color: #000; } .badge.low { background: var(--low); color: #000; }
+.badge.info, .badge.none { background: var(--info); }
+.tag { background: var(--line); color: #cbd5e1; padding: 2px 8px; border-radius: 12px; font-size: .75em; }
+.where { font-family: ui-monospace, monospace; font-size: .85em; color: #cbd5e1; word-break: break-all; }
+.learn { background: var(--bg); border-radius: 8px; padding: 10px 14px; margin-top: 10px; font-size: .92em; }
+details { margin-top: 8px; } summary { cursor: pointer; color: var(--muted); }
+pre { background: var(--bg); padding: 10px; border-radius: 6px; overflow-x: auto; font-size: .8em;
+      white-space: pre-wrap; word-break: break-all; }
+code { background: var(--bg); padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+.legend { font-size: .85em; color: var(--muted); }
+.empty { text-align: center; padding: 30px; }
+@media print { .toolbar, .box { cursor: default; } details { display: block; } }
 </style>
 </head>
 <body>
-<div class="header">
-    <h1>&#128269; Web Vulnerability Report</h1>
-    <p><b>Target:</b> <code>{{ url }}</code></p>
-    <p><b>Scan Mode:</b> {{ mode }}</p>
-    <p><b>Generated:</b> {{ generated_at }}</p>
-    <h2>Overall Risk: <span class="badge {{ risk|lower }}">{{ risk }}</span></h2>
-    <p class="legend">
-        Severity = how bad it is if exploited. Confidence = how sure webv is this isn't a false positive
-        (High = directly confirmed, Medium = strong signal but worth double-checking, Low = heuristic,
-        needs manual confirmation before acting on it).
-    </p>
-</div>
+<div class="header"><div class="inner">
+    <h1 style="margin:0 0 6px">webv report</h1>
+    <div class="meta">
+        <span><b>Target:</b> <code>{{ url }}</code></span>
+        <span><b>Mode:</b> {{ mode }}</span>
+        <span><b>Overall risk:</b> <span class="badge {{ risk|lower }}">{{ risk }}</span></span>
+        <span><b>Generated:</b> {{ generated_at }}</span>
+        {% if duration %}<span><b>Duration:</b> {{ duration }}</span>{% endif %}
+        {% if requests %}<span><b>Requests:</b> {{ requests }}</span>{% endif %}
+        <span><b>webv</b> {{ version }}</span>
+    </div>
+    {% if interrupted %}<div class="banner">&#9888; The scan was interrupted — this report is partial.</div>{% endif %}
+</div></div>
 <div class="container">
-<h2>Summary</h2>
 <div class="summary">
-    <div class="box high">High<br>{{ high_count }}</div>
-    <div class="box medium">Medium<br>{{ medium_count }}</div>
-    <div class="box low">Low<br>{{ low_count }}</div>
+    {% for sev, n in counts.items() %}
+    <div class="box {{ sev|lower }}" data-sev="{{ sev|lower }}" title="Click to show/hide {{ sev }} findings">
+        <span class="n">{{ n }}</span>{{ sev }}</div>
+    {% endfor %}
 </div>
-{% if suppressed_count %}<p class="legend">{{ suppressed_count }} accepted finding(s) hidden by the baseline.</p>{% endif %}
-
-{% if endpoints %}
-<h2>Discovered Endpoints</h2>
-<div class="card">
-<ul>
-{% for ep in endpoints %}
-    <li><code>{{ ep }}</code></li>
-{% endfor %}
-</ul>
-</div>
-{% endif %}
+<p class="legend">
+    Severity = how bad it is if exploited. Confidence = how sure webv is (High = directly confirmed, Medium = strong
+    signal worth double-checking, Low = heuristic that needs manual confirmation).
+    {% if suppressed_count %}<br>{{ suppressed_count }} accepted finding(s) hidden by the baseline.{% endif %}
+</p>
 
 <h2>Findings</h2>
 {% if not vulns %}
-<div class="card"><p>&#10003; No vulnerabilities detected.</p></div>
+<div class="card empty">&#10003; No vulnerabilities detected.</div>
 {% else %}
+<div class="toolbar"><input id="q" type="search" placeholder="Filter findings (type, URL, parameter, text)…"></div>
 {% for v in vulns %}
-<div class="card {{ v.severity|lower }}">
-    <h3>{{ v.type }}
+<div class="card {{ v.severity|lower }}" data-sev="{{ v.severity|lower }}">
+    <h3>{{ v.type }}{% if v.key and not v.param %} <span class="tag">{{ v.key }}</span>{% endif %}
         <span class="badge {{ v.severity|lower }}">{{ v.severity }}</span>
-        <span class="tag">{{ v.info.owasp_category }}</span>
+        <span class="tag">confidence: {{ v.confidence }}</span>
+        {% if v.info.owasp_category != "N/A" %}<span class="tag">{{ v.info.owasp_category }}</span>{% endif %}
+        {% if v.cwe %}<a class="tag" href="https://cwe.mitre.org/data/definitions/{{ v.cwe }}.html"
+            target="_blank" rel="noopener noreferrer">CWE-{{ v.cwe }}</a>{% endif %}
     </h3>
-    <p><b>Details:</b> {{ v.detail }}</p>
-    <p><b>Description:</b> {{ v.info.description }}</p>
-    <p><b>Risk:</b> {{ v.info.risk }}</p>
-    <p><b>Fix:</b> {{ v.info.fix }}</p>
-    <p><b>Confidence:</b> {{ v.confidence }}</p>
+    {% if v.url %}<div class="where">{{ v.url }}{% if v.param %} &middot; parameter <b>{{ v.param }}</b>{% endif %}</div>{% endif %}
+    <p>{{ v.detail }}</p>
+    {% if v.also_seen_on %}
+    <details><summary>Also seen on {{ v.also_seen_on|length }} other page(s)</summary>
+        <ul>{% for u in v.also_seen_on %}<li class="where">{{ u }}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+    {% if v.info.description != "N/A" %}
     <div class="learn">
-        <p><b>How this was detected:</b> {{ v.info.how_detected }}</p>
-        <p><b>Try it yourself (legally):</b> {{ v.info.practice_target }}</p>
+        <p><b>What it is:</b> {{ v.info.description }}</p>
+        <p><b>Why it matters:</b> {{ v.info.risk }}</p>
+        <p><b>How to fix:</b> {{ v.info.fix }}</p>
+        <p><b>How webv detected it:</b> {{ v.info.how_detected }}</p>
+        <p><b>Practice it legally:</b> {{ v.info.practice_target }}</p>
     </div>
+    {% endif %}
     {% if v.transcript %}
-    <details>
-        <summary>Raw request/response</summary>
-        <pre>{{ v.transcript.method }} {{ v.transcript.url }}
+    <details><summary>Request / response</summary>
+<pre>{{ v.transcript.method }} {{ v.transcript.url }}
 HTTP {{ v.transcript.status_code }}
 
 {{ v.transcript.response_snippet }}</pre>
     </details>
     {% endif %}
+    <div class="legend">fingerprint {{ v.fingerprint }}</div>
 </div>
 {% endfor %}
 {% endif %}
+
+{% if endpoints %}
+<details><summary><b>Discovered endpoints ({{ endpoints|length }})</b></summary>
+<ul>{% for ep in endpoints %}<li class="where">{{ ep }}</li>{% endfor %}</ul>
+</details>
+{% endif %}
+{% if checks_run %}<p class="legend">Checks run: {{ checks_run|join(", ") }}</p>{% endif %}
 </div>
+<script>
+(function () {
+  var hidden = {}, q = document.getElementById('q');
+  function apply() {
+    var term = q ? q.value.toLowerCase() : '';
+    document.querySelectorAll('.card[data-sev]').forEach(function (c) {
+      var show = !hidden[c.dataset.sev] && (!term || c.textContent.toLowerCase().indexOf(term) !== -1);
+      c.style.display = show ? '' : 'none';
+    });
+  }
+  document.querySelectorAll('.box[data-sev]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      hidden[b.dataset.sev] = !hidden[b.dataset.sev];
+      b.classList.toggle('off', !!hidden[b.dataset.sev]);
+      apply();
+    });
+  });
+  if (q) q.addEventListener('input', apply);
+})();
+</script>
 </body>
 </html>
 """)
@@ -124,17 +166,19 @@ HTTP {{ v.transcript.status_code }}
 
 def render_html(result: ScanResult) -> str:
     findings = sort_findings(result.active_findings)
-    counts = result.counts()
+    duration = result.duration_seconds
     return _TEMPLATE.render(
         url=result.target,
         mode=result.mode.upper(),
         generated_at=(result.finished_at or datetime.now(timezone.utc)).astimezone().strftime("%Y-%m-%d %H:%M:%S"),
         risk=result.overall_risk,
-        high_count=counts["Critical"] + counts["High"],
-        medium_count=counts["Medium"],
-        low_count=counts["Low"] + counts["Info"],
+        counts=result.counts(),
         endpoints=result.endpoints,
         vulns=[{**f.to_dict(), "info": get_info(f.type)} for f in findings],
         suppressed_count=len(result.findings) - len(findings),
         version=result.tool_version,
+        interrupted=result.interrupted,
+        duration=f"{duration:.1f}s" if duration is not None else None,
+        requests=result.request_stats.get("requests"),
+        checks_run=result.checks_run,
     )
