@@ -41,3 +41,24 @@ def test_explain_prints_how_each_check_works(make_server, tmp_path, monkeypatch,
     assert main(["scan", base + "/", "--fast", "--i-have-permission", "--explain", "--checks", "cors,xss"]) == EXIT_OK
     out = capsys.readouterr().out
     assert "» cors" in out and "» xss" in out and "How:" in out
+
+
+def _ok_server(make_server):
+    def ok(h):
+        h.send_response(200)
+        h.send_header("Content-Type", "text/html")
+        h.end_headers()
+        h.wfile.write(b"<html>hi</html>")
+    return make_server({"/": ok})
+
+
+def test_multiple_formats_written(make_server, tmp_path):
+    base = _ok_server(make_server)
+    rc = main(["scan", base + "/", "--fast", "--i-have-permission", "--checks", "headers",
+               "-f", "html,json,sarif,md", "-o", str(tmp_path / "out" / "scan")])
+    assert rc == EXIT_OK
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == ["scan.html", "scan.json", "scan.md", "scan.sarif"]
+
+
+def test_unknown_format_is_an_error():
+    assert main(["scan", "http://127.0.0.1:9/", "--i-have-permission", "-f", "pdf"]) == EXIT_ERROR

@@ -10,6 +10,7 @@ from .checks import all_checks, select_checks
 from .config import ScanConfig
 from .learn import print_quickstart, print_topic
 from .payloads import add_payload, list_payloads
+from .reporters import available_formats, parse_formats
 from .scanner import run_scan
 
 # Exit codes (stable, for scripts and CI).
@@ -99,6 +100,8 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--max-depth", type=int, default=2)
     scan_p.add_argument("--max-pages", type=int, default=25)
     scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
+    scan_p.add_argument("-f", "--format", default="html",
+                        help=f"Comma-separated report formats: {', '.join(available_formats())} (default: html)")
     scan_p.add_argument("--checks", help="Comma-separated allow-list of checks to run (see `webv checks`)")
     scan_p.add_argument("--skip-checks", help="Comma-separated checks to skip")
     scan_p.add_argument("--i-have-permission", action="store_true", help="Skip the interactive authorization prompt")
@@ -150,6 +153,7 @@ def main(argv=None) -> int:
         )
         try:
             select_checks(mode, only=config.checks, skip=config.skip_checks)
+            config.formats = parse_formats(args.format)
         except ValueError as e:
             logging.error("%s", e)
             return EXIT_ERROR
