@@ -65,15 +65,17 @@ def _similarity(a: str, b: str) -> float:
     return sm.ratio()
 
 
+# Appended to the parameter's real value. {n} = seconds to sleep.
 TIME_PAYLOADS = [
-    "' OR SLEEP(5)-- -",      # MySQL
-    "'; WAITFOR DELAY '0:0:5'--",  # MSSQL
-    "' OR pg_sleep(5)-- -",   # PostgreSQL
+    " AND (SELECT 1 FROM (SELECT SLEEP({n}))x)",            # MySQL, numeric
+    "' AND (SELECT 1 FROM (SELECT SLEEP({n}))x)-- -",       # MySQL, string
+    " AND 1=(SELECT 1 FROM pg_sleep({n}))",                 # PostgreSQL, numeric
+    "' AND 1=(SELECT 1 FROM pg_sleep({n}))-- -",            # PostgreSQL, string
+    "; WAITFOR DELAY '0:0:{n}'-- -",                        # MSSQL, stacked
+    "'; WAITFOR DELAY '0:0:{n}'-- -",                       # MSSQL, string stacked
 ]
 
-TIME_THRESHOLD_SECONDS = 4.0
-
-
+SLEEP_SECONDS = 5
 def _error_based(client: WebvClient, point: InjectionPoint, payloads: list):
     for payload in payloads:
         res, transcript = send_point(client, point, payload, capture=True)
@@ -147,22 +149,44 @@ def _boolean_based(client: WebvClient, point: InjectionPoint):
     return None
 
 
+def _timed(client: WebvClient, point: InjectionPoint, value: str, capture: bool = False):
+    start = time.monotonic()
+    res, transcript = send_point(client, point, value, capture=capture)
+    return res, transcript, time.monotonic() - start
+
+
 def _time_based(client: WebvClient, point: InjectionPoint):
-    for payload in TIME_PAYLOADS:
-        start = time.monotonic()
-        res, transcript = send_point(client, point, payload, capture=True)
-        elapsed = time.monotonic() - start
+    """Slow endpoints are the classic false positive here, so: measure the
+    normal latency first, require the delay to exceed it by most of the sleep
+    time, then confirm with SLEEP(0) (fast) and SLEEP(n) again (slow)."""
+    n = SLEEP_SECONDS
+    base_value = point.original_value or "1"
+    baseline = []
+    for _ in range(2):
+        res, _, elapsed = _timed(client, point, base_value)
         if res is None:
+            return None
+        baseline.append(elapsed)
+    slowest_normal = max(baseline)
+    needed = slowest_normal + 0.8 * n
+
+    for template in TIME_PAYLOADS:
+        payload = base_value + template.format(n=n)
+        res, transcript, elapsed = _timed(client, point, payload, capture=True)
+        if res is None or elapsed < needed:
             continue
-        if elapsed >= TIME_THRESHOLD_SECONDS:
+        _, _, zero = _timed(client, point, base_value + template.format(n=0))
+        _, _, again = _timed(client, point, payload)
+        if zero < slowest_normal + 0.5 * n and again >= needed:
             return Finding(
                 type="SQL Injection",
                 url=point.url,
                 param=point.param,
                 cwe=89,
                 detail=(
-                    f"[time-based blind] {point.param}={payload!r} delayed the response by "
-                    f"{elapsed:.1f}s — consistent with a SLEEP()-style injected query."
+                    f"[time-based blind] {point.param}={payload!r} delayed the response by {elapsed:.1f}s "
+                    f"(normal: {slowest_normal:.1f}s; reproduced at {again:.1f}s, and the 0-second variant "
+                    f"took {zero:.1f}s) — consistent with an injected sleep executing in the database."
                 ),
                 severity="High",
                 confidence="Medium",

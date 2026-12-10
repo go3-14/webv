@@ -118,3 +118,35 @@ def test_sqli_boolean_ignores_param_that_only_changes_on_any_input(make_server):
     base = make_server({"/": handler})
     point = InjectionPoint(url=base + "/", method="get", param="q", location="query", original_value="shoes")
     assert check_sql_point(WebvClient(), point, []) == []
+
+
+def _sleepy_handler(base_delay: float, honours_sleep: bool):
+    import re as _re
+    import time as _time
+
+    def handler(h):
+        v = _qs_value(h, "id")
+        m = _re.search(r"SLEEP\((\d+)\)", v)
+        _time.sleep(base_delay + (int(m.group(1)) if (m and honours_sleep) else 0))
+        h.send_response(200)
+        h.end_headers()
+        h.wfile.write(b"same page")
+    return handler
+
+
+def test_sqli_time_based_detected(make_server, monkeypatch):
+    import webv.checks.sqli as sqli
+    monkeypatch.setattr(sqli, "SLEEP_SECONDS", 1)
+    base = make_server({"/": _sleepy_handler(0.0, honours_sleep=True)})
+    point = InjectionPoint(url=base + "/", method="get", param="id", location="query", original_value="4")
+    findings = check_sql_point(WebvClient(), point, [], deep=True)
+    assert len(findings) == 1 and "time-based" in findings[0].detail
+
+
+def test_sqli_time_based_not_fooled_by_slow_endpoint(make_server, monkeypatch):
+    """An endpoint that is always slow must not be reported."""
+    import webv.checks.sqli as sqli
+    monkeypatch.setattr(sqli, "SLEEP_SECONDS", 1)
+    base = make_server({"/": _sleepy_handler(0.6, honours_sleep=False)})
+    point = InjectionPoint(url=base + "/", method="get", param="id", location="query", original_value="4")
+    assert check_sql_point(WebvClient(), point, [], deep=True) == []
