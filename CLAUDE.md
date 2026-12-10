@@ -27,26 +27,24 @@ Scans write `report_<timestamp>.html` to the current directory (gitignored). `au
 
 ## Architecture
 
-The flow is `main.py` → `webv/cli.py` (argparse, authorization prompt, builds a `ScanConfig`) → `webv/scanner.run_scan()` → `webv/reporters.write_reports()`.
+The flow is `main.py`/`webv` console script → `webv/cli.py` (argparse, `webv.toml` defaults via `settings.py`, authorization prompt, builds a `ScanConfig`) → `scanner.run_scan()` (applies the baseline, writes reports) → `scanner.execute_scan()` returns a `ScanResult` → `reporters.write_reports()` + `summary.print_summary()`. Exit codes: 0 clean, 1 findings ≥ `--fail-on`, 2 error, 130 interrupted.
 
-- **`ScanConfig` / `AuthConfig`** (`config.py`) hold every setting. `mode` is `fast | normal | deep`. `check_enabled(name)` controls individual checks. `checks`, `explain` and `use_playwright` exist on the config, but `cli.py` doesn't set `checks` or `use_playwright`, and `scanner.py` doesn't read `explain`.
-- **`WebvClient`** (`http_client.py`) is the single shared `httpx` session that all checks use. It applies auth once (a static cookie/header, or a form-login POST checked with `success_indicator`), throttles requests by `delay` with a thread-safe lock, and returns `(response, transcript)`. On a network error it returns `(None, None)` instead of raising, so callers must handle `None`. Pass `capture=True` to get a `Transcript` for the report.
-- **Mode behavior in `scanner.py`:**
-  - Passive or baseline checks (headers, cookies, clickjacking, ssl, cors, redirect, exposed_files) always run against the start URL.
-  - `fast`: tests XSS on `?q=` and SQLi on `?id=` of the target URL only. No crawl, no external tools.
-  - `normal`/`deep`: runs `crawler.crawl()` (depth 1 for normal, `max_depth` for deep), then `params.discover_injection_points()` (query params plus `<form>` fields, de-duplicated as `InjectionPoint`). These points are fuzzed in a `ThreadPoolExecutor` with XSS, SQLi and SSRF. If no points are found, it falls back to `?q=`/`?id=`. Nikto runs if installed; Nmap runs only in deep mode. Time-based SQLi runs only in deep mode.
-  - IDOR runs only with `--enable-idor` **and** `client.authenticated`.
-- **Check modules** (`webv/checks/`) are plain functions:
-  - Passive checks take a response (`check_headers(res)`).
-  - Active checks take `(client, url)`, or `(client, InjectionPoint, payloads)` for the per-point fuzzers named `check_*_point`.
-  - They return a list of finding dicts: `{"type", "detail", "severity": High|Medium|Low, "confidence", optional "transcript"}`.
-- **Finding `type` is a key into `knowledge_base.VULN_INFO`.** The report enriches each finding with `get_info(type)` (description/risk/fix/how_detected/owasp_category/practice_target), and `learn.py` reads the same dict through `_TOPIC_ALIASES`. To add a new check, write the module, wire it into `scanner.py`, add a matching `VULN_INFO` entry, and optionally add a `learn` alias.
-- **Payloads**: built-ins ship as package data in `webv/data/payloads.json`; `webv add` writes to a per-user override (`~/.config/webv/payloads.json` or `$WEBV_PAYLOADS`) that `payloads.load_payloads()` merges on top. The XSS check probes the reflection context with a random marker first (body, attribute or script), then shapes the payload for that context.
-- **External tools** (`webv/external/`): `dependencies.check_external_tools()` detects nikto/nmap and the scan skips them cleanly if they're missing. Playwright is optional.
-- **Reports** (`webv/reporters/`): one `ScanResult -> str` renderer per format, registered in `REPORTERS`. The HTML one is an inline Jinja2 template with autoescape on. Keep it autoescaped, because findings contain attacker payloads.
+- **`ScanConfig` / `AuthConfig`** (`config.py`) hold every setting. `AuthConfig.from_dict` rejects unknown keys (keys starting with `_` are comments).
+- **`WebvClient`** (`http_client.py`) is the single shared `httpx` session. It applies auth (cookie/bearer/headers, or a form/JSON login that carries hidden CSRF fields and can extract a token via `token_path`), re-logs in when the session looks expired, throttles by `delay`, retries 429/503 with backoff, and counts `stats`. It returns `(response, transcript)`, or `(None, None)` on network error, so callers must handle `None`.
+- **Findings** (`findings.py`): checks return `Finding` objects (`Severity`/`Confidence` enums, `fingerprint` used for dedupe, baselines and SARIF). `dedupe()` collapses site-wide findings into one with `also_seen_on`.
+- **Check registry** (`checks/__init__.py`): each `CheckSpec` has `name`, `kind` (`response` = passive on every crawled page, `site` = once per target, `point` = per `InjectionPoint`), `modes` and `default_on`. `select_checks()` applies mode, `--checks`/`--skip-checks` and opt-ins (idor). Checks get a `ScanContext` (client, config, payloads, cache, cancel flag).
+- **Scan phases** (`scanner._run_phases`): site checks → fast mode (passive on the start page, `?q=`/`?id=` points) or crawl (`crawler.crawl`, or `js_crawler.js_crawl` with `--js`; seeded from sitemap/robots via `discovery.py`, filtered by `scope.Scope`) → passive checks on every page → `params.discover_injection_points()` + `--openapi` points (`openapi.py`) → fuzz points in a `ThreadPoolExecutor`. `--read-only` drops POST points. Ctrl+C sets `ctx.cancelled` and still returns a partial result.
+- **Injection points** (`params.py`): locations `query`, `form`, `path` (`{param}` placeholder in the URL) and `json` (top-level body field). Every active check sends through `send_point()`, which keeps other params and real form defaults (CSRF tokens).
+- **Finding `type` is a key into `knowledge_base.VULN_INFO`** (description/risk/fix/how_detected/owasp_category/practice_target). Reports and `learn.py` (`_TOPIC_ALIASES`) read it. To add a check: write the module, register a `CheckSpec`, add a `VULN_INFO` entry, optionally a learn alias, and tests.
+- **Payloads**: built-ins in `webv/data/payloads.json` (package data); `webv add` writes a per-user override (`~/.config/webv/payloads.json` or `$WEBV_PAYLOADS`) merged on top. Vulnerable JS library ranges live in `webv/data/js_libraries.json`.
+- **Time-based probes** (SQLi, command injection) share `checks/timing.py`: baseline latency, threshold, then confirmation with a zero-delay payload and a repeat.
+- **External tools** (`webv/external/`): nikto/nmap are detected and skipped cleanly if missing. Playwright (`--js`) is an optional extra, imported lazily, with fallback to the HTML crawler.
+- **Reports** (`webv/reporters/`): `html`, `json` (`schema_version`), `sarif` (2.1.0), `md`, registered in `REPORTERS`. The HTML one is an inline Jinja2 template with autoescape on. Keep it autoescaped, because findings contain attacker payloads.
+- **Baselines** (`baseline.py`): fingerprints in `.webv-baseline.json`; matching findings are marked `suppressed` and excluded from `active_findings`.
 
 ## Conventions and constraints
 
 - The tests must never touch the real network. Use the `make_server` fixture in `tests/conftest.py`: pass it a `{path: handler_fn}` dict to get a throwaway local HTTP/1.0 server URL.
 - The SSRF check is passive on purpose: it looks only at parameter names and value shapes and never tries to reach internal or metadata endpoints. IDOR findings are reported at Low confidence. Keep both conservative.
-- Don't remove the authorization confirmation prompt. `--i-have-permission` is the only way to skip it.
+- Don't remove the authorization confirmation prompt. `--i-have-permission` is the only way to skip it (deliberately not settable in `webv.toml`).
+- Never send PUT/PATCH/DELETE (OpenAPI import skips them), and keep the default crawl excludes for logout/delete-style links.
