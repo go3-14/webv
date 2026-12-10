@@ -163,6 +163,14 @@ VULN_INFO = {
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "n/a — operational hygiene issue.",
     },
+    "Weak CSP": {
+        "description": "A Content-Security-Policy is present but too permissive to stop injected scripts.",
+        "risk": "If an XSS bug exists, a weak CSP (unsafe-inline, wildcard sources) won't block the attacker's script, so the policy gives a false sense of safety.",
+        "fix": "Use nonces or hashes instead of 'unsafe-inline', drop wildcard/scheme sources from script-src, and add object-src 'none' and base-uri 'none' (or 'self').",
+        "how_detected": "The Content-Security-Policy header was parsed directive by directive and checked for sources that allow inline or arbitrary-origin script.",
+        "owasp_category": "A05:2021 — Security Misconfiguration",
+        "practice_target": "Google CSP Evaluator — https://csp-evaluator.withgoogle.com/ (paste your policy to see why each part matters)",
+    },
 }
 
 

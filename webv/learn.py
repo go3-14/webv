@@ -18,6 +18,7 @@ _TOPIC_ALIASES = {
     "cookies": "Insecure Cookie",
     "headers": "Missing Header",
     "exposed-files": "Exposed Sensitive File",
+    "csp": "Weak CSP",
 }
 
 QUICKSTART = """

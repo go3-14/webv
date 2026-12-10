@@ -50,6 +50,7 @@ def _registry() -> list[CheckSpec]:
     from .clickjacking import check_clickjacking
     from .cookies import check_cookies
     from .cors import check_cors
+    from .csp import check_csp
     from .exposed_files import check_exposed_files
     from .headers import check_headers
     from .idor import check_idor_point
@@ -67,6 +68,8 @@ def _registry() -> list[CheckSpec]:
                   "Cookie Secure/HttpOnly/SameSite flags", topic="Insecure Cookie"),
         CheckSpec("clickjacking", "response", lambda ctx, res: check_clickjacking(res),
                   "Framing protection (X-Frame-Options / CSP frame-ancestors)", topic="Clickjacking"),
+        CheckSpec("csp", "response", lambda ctx, res: check_csp(res),
+                  "Content-Security-Policy strength (unsafe-inline, wildcards, ...)", topic="Weak CSP"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),

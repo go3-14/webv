@@ -36,3 +36,18 @@ def test_unknown_check_name_rejected():
 def test_every_registered_check_has_unique_name():
     names = check_names()
     assert len(names) == len(set(names))
+
+
+def test_every_check_topic_has_a_knowledge_base_entry():
+    from webv.checks import all_checks
+    from webv.knowledge_base import VULN_INFO
+
+    missing = [c.name for c in all_checks() if c.topic and c.topic not in VULN_INFO]
+    assert missing == []
+
+
+def test_every_learn_alias_resolves():
+    from webv.knowledge_base import VULN_INFO
+    from webv.learn import _TOPIC_ALIASES
+
+    assert [a for a, key in _TOPIC_ALIASES.items() if key not in VULN_INFO] == []
