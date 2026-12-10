@@ -35,6 +35,12 @@ def _regex(pattern: str, flags=re.MULTILINE, min_matches: int = 1) -> Callable[[
     return lambda body: _not_html(body) and len(rx.findall(_text(body))) >= min_matches
 
 
+def _contains(pattern: str, flags=re.IGNORECASE) -> Callable[[bytes], bool]:
+    """Signature that may legitimately appear inside an HTML page (phpinfo, server-status)."""
+    rx = re.compile(pattern, flags)
+    return lambda body: bool(rx.search(_text(body)))
+
+
 def _magic(prefix: bytes) -> Callable[[bytes], bool]:
     return lambda body: body.startswith(prefix)
 
@@ -47,17 +53,60 @@ class SensitivePath:
     what: str = ""
 
 
+_ENV = _regex(r"^[A-Z][A-Z0-9_]*\s*=", min_matches=2)
+
 SENSITIVE_PATHS = [
+    # Source control
     SensitivePath(".git/config", _regex(r"^\[core\]"), what="Git repository config (source code can be downloaded)"),
     SensitivePath(".git/HEAD", _regex(r"^ref: refs/"), what="Git HEAD (source code can be downloaded)"),
-    SensitivePath(".env", _regex(r"^[A-Z][A-Z0-9_]*\s*=", min_matches=2), what="Environment file (secrets)"),
-    SensitivePath(".DS_Store", _magic(b"\x00\x00\x00\x01Bud1"), severity="Low", what="macOS folder metadata (leaks file names)"),
+    SensitivePath(".git/index", _magic(b"DIRC"), what="Git index (lists every file in the repository)"),
+    SensitivePath(".svn/wc.db", _magic(b"SQLite format 3\x00"), what="Subversion working copy database"),
+    SensitivePath(".hg/requires", _regex(r"^(revlogv1|store|fncache|dotencode)$"), what="Mercurial repository"),
+    # Secrets / configuration
+    SensitivePath(".env", _ENV, what="Environment file (secrets)"),
+    SensitivePath(".env.local", _ENV, what="Environment file (secrets)"),
+    SensitivePath(".env.production", _ENV, what="Environment file (secrets)"),
+    SensitivePath(".env.backup", _ENV, what="Environment file backup (secrets)"),
+    SensitivePath(".npmrc", _regex(r"_authToken\s*="), what="npm credentials"),
+    SensitivePath(".aws/credentials", _regex(r"^aws_access_key_id\s*=", re.MULTILINE | re.IGNORECASE),
+                  severity="Critical", what="AWS access keys"),
+    SensitivePath("id_rsa", _contains(r"-----BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY-----"), severity="Critical",
+                  what="SSH private key"),
+    SensitivePath("wp-config.php.bak", _regex(r"(DB_PASSWORD|DB_NAME|define\s*\()"), what="WordPress config backup"),
+    SensitivePath("wp-config.php~", _regex(r"(DB_PASSWORD|DB_NAME|define\s*\()"), what="WordPress config backup"),
+    SensitivePath("config.php.bak", _regex(r"<\?php"), what="PHP config backup (source disclosure)"),
+    SensitivePath("config/database.yml", _regex(r"^\s*(adapter|password)\s*:", min_matches=2),
+                  what="Rails database config"),
+    SensitivePath("web.config", _contains(r"<configuration[\s>]"), severity="Medium", what="IIS/ASP.NET config"),
+    SensitivePath("docker-compose.yml", _regex(r"^services\s*:"), severity="Medium",
+                  what="Docker Compose file (service layout, often credentials)"),
+    SensitivePath(".htpasswd", _regex(r"^[\w.-]+:\S{8,}$"), what="Apache password file"),
+    # Backups / dumps
     SensitivePath("backup.zip", _magic(b"PK\x03\x04"), what="Backup archive"),
+    SensitivePath("backup.tar.gz", _magic(b"\x1f\x8b"), what="Backup archive"),
     SensitivePath("backup.sql", _regex(r"(CREATE TABLE|INSERT INTO|MySQL dump|PostgreSQL database dump)", re.IGNORECASE),
                   what="Database dump"),
-    SensitivePath("wp-config.php.bak", _regex(r"(DB_PASSWORD|DB_NAME|define\s*\()"), what="WordPress config backup"),
-    SensitivePath(".htpasswd", _regex(r"^[\w.-]+:\S{8,}$"), what="Apache password file"),
-    SensitivePath("config.php.bak", _regex(r"<\?php"), what="PHP config backup (source disclosure)"),
+    SensitivePath("dump.sql", _regex(r"(CREATE TABLE|INSERT INTO|MySQL dump|PostgreSQL database dump)", re.IGNORECASE),
+                  what="Database dump"),
+    # Diagnostics / admin endpoints
+    SensitivePath("phpinfo.php", _contains(r"<title>phpinfo\(\)</title>|PHP Version \d"), severity="Medium",
+                  what="phpinfo() page (full server configuration)"),
+    SensitivePath("info.php", _contains(r"<title>phpinfo\(\)</title>"), severity="Medium",
+                  what="phpinfo() page (full server configuration)"),
+    SensitivePath("server-status", _contains(r"Apache Server Status for"), severity="Medium",
+                  what="Apache mod_status (live requests, client IPs, URLs)"),
+    SensitivePath("server-info", _contains(r"Apache Server Information"), severity="Medium",
+                  what="Apache mod_info (full server configuration)"),
+    SensitivePath("actuator/env", _contains(r'"(propertySources|activeProfiles)"'), what="Spring Boot actuator env"),
+    SensitivePath("actuator/heapdump", _magic(b"JAVA PROFILE"), severity="Critical",
+                  what="Spring Boot heap dump (memory contents, secrets)"),
+    SensitivePath("actuator", _contains(r'"_links"\s*:'), severity="Low", what="Spring Boot actuator index"),
+    # Metadata / API descriptions
+    SensitivePath(".DS_Store", _magic(b"\x00\x00\x00\x01Bud1"), severity="Low", what="macOS folder metadata (leaks file names)"),
+    SensitivePath(".idea/workspace.xml", _contains(r"<project version="), severity="Low", what="JetBrains IDE workspace"),
+    SensitivePath("swagger.json", _contains(r'"(swagger|openapi)"\s*:'), severity="Info", what="API specification"),
+    SensitivePath("openapi.json", _contains(r'"openapi"\s*:'), severity="Info", what="API specification"),
+    SensitivePath("v3/api-docs", _contains(r'"openapi"\s*:'), severity="Info", what="API specification"),
 ]
 
 _DIR_LISTING_RE = re.compile(r"<title>\s*(Index of /|Directory listing for /)", re.IGNORECASE)

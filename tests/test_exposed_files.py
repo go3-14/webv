@@ -76,3 +76,26 @@ def test_real_env_file_detected(make_server):
     base = make_server({"/.env": env})
     findings = check_exposed_files(WebvClient(), base)
     assert [f.key for f in findings] == [".env"]
+
+
+def _serve(body: bytes, ctype="text/plain"):
+    def handler(h):
+        h.send_response(200)
+        h.send_header("Content-Type", ctype)
+        h.end_headers()
+        h.wfile.write(body)
+    return handler
+
+
+def test_more_sensitive_paths_detected(make_server):
+    routes = {
+        "/.git/index": _serve(b"DIRC\x00\x00\x00\x02", "application/octet-stream"),
+        "/phpinfo.php": _serve(b"<html><head><title>phpinfo()</title></head></html>", "text/html"),
+        "/id_rsa": _serve(b"-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n"),
+        "/openapi.json": _serve(b'{"openapi": "3.0.0", "paths": {}}', "application/json"),
+        "/server-status": _serve(b"<html><h1>Apache Server Status for app</h1></html>", "text/html"),
+    }
+    base = make_server(routes)
+    found = {f.key: f.severity for f in check_exposed_files(WebvClient(), base)}
+    assert found == {".git/index": "High", "phpinfo.php": "Medium", "id_rsa": "Critical",
+                     "openapi.json": "Info", "server-status": "Medium"}
