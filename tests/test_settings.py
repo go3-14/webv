@@ -57,6 +57,18 @@ def test_scan_uses_config_file_and_cli_overrides(make_server, tmp_path, monkeypa
     assert main(["scan", "--i-have-permission", "--fail-on", "none"]) == EXIT_OK
 
 
+def test_cli_delay_beats_rate_from_config(tmp_path, monkeypatch):
+    from webv import cli
+    captured = {}
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "run_scan", lambda cfg: captured.setdefault("cfg", cfg) and None)
+    (tmp_path / "webv.toml").write_text("[scan]\nrate = 10\n")
+    main(["scan", "http://x.test/", "--i-have-permission"])
+    assert captured.pop("cfg").delay == 0.1
+    main(["scan", "http://x.test/", "--i-have-permission", "--delay", "5"])
+    assert captured.pop("cfg").delay == 5
+
+
 def test_init_writes_template_once(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert main(["init"]) == EXIT_OK

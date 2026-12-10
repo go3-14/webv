@@ -139,7 +139,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--concurrency", type=int, default=5)
     rate_g = scan_p.add_mutually_exclusive_group()
     rate_g.add_argument("--rate", type=float, metavar="N", help="Max requests per second (politeness)")
-    rate_g.add_argument("--delay", type=float, default=0.0, help="Seconds to wait between requests (same as 1/--rate)")
+    rate_g.add_argument("--delay", type=float, default=None, help="Seconds to wait between requests (same as 1/--rate)")
     scan_p.add_argument("--max-depth", type=int, default=2)
     scan_p.add_argument("--max-pages", type=int, default=25)
     scope_g = scan_p.add_argument_group("scope")
@@ -253,9 +253,12 @@ def main(argv=None) -> int:
         try:
             cfg_path = find_config(args.config)
             if cfg_path:
+                explicit_delay = args.delay is not None and args.rate is None
                 parser.scan_parser.set_defaults(**load_scan_defaults(cfg_path))
                 args = parser.parse_args(argv)
                 args.config_path = cfg_path
+                if explicit_delay:
+                    args.rate = None  # --delay on the command line beats `rate` in webv.toml
         except ConfigError as e:
             setup_logging()
             logging.error("%s", e)
@@ -292,7 +295,7 @@ def main(argv=None) -> int:
             return EXIT_ERROR
         config = ScanConfig(
             url=args.target, mode=mode, verbose=args.verbose, explain=args.explain,
-            concurrency=args.concurrency, delay=(1.0 / args.rate) if args.rate else args.delay, max_depth=args.max_depth,
+            concurrency=args.concurrency, delay=(1.0 / args.rate) if args.rate else (args.delay or 0.0), max_depth=args.max_depth,
             max_pages=args.max_pages, enable_idor=args.enable_idor, auth=auth,
             enable_bruteforce=args.enable_bruteforce,
             i_have_permission=args.i_have_permission,
