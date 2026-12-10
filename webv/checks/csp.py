@@ -61,8 +61,15 @@ def check_csp(response) -> list:
 
     default = d.get("default-src", [])
     if "object-src" not in d and default not in (["'none'"],):
-        findings.append(finding("no-object-src", "CSP doesn't set object-src 'none' — legacy plugin content "
-                                "(<object>/<embed>) isn't restricted.", "Low"))
+        if default:
+            detail = (f"CSP doesn't set object-src, so <object>/<embed> fall back to default-src "
+                      f"({' '.join(default)}). Setting object-src 'none' is the recommended hardening.")
+            sev = "Info"
+        else:
+            detail = ("CSP sets neither object-src nor default-src — legacy plugin content (<object>/<embed>) "
+                      "isn't restricted at all.")
+            sev = "Low"
+        findings.append(finding("no-object-src", detail, sev))
     if "base-uri" not in d:
         findings.append(finding("no-base-uri", "CSP doesn't set base-uri — an injected <base href> can "
                                 "redirect relative script URLs.", "Low"))

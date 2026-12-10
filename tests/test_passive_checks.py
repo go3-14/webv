@@ -176,3 +176,12 @@ def test_js_library_banner_detection(make_server):
     body = f'<script src="{base}/static/vendor.js"></script>'
     (f,) = check_js_libraries(_ctx(WebvClient()), make_response(body=body, url=base + "/"))
     assert f.key == "lodash@4.17.15" and f.severity == "High"
+
+
+def test_csp_object_src_severity_depends_on_default_src():
+    (with_default,) = [f for f in check_csp(make_response({"Content-Security-Policy": "default-src 'self'; base-uri 'self'"}))
+                       if f.key == "no-object-src"]
+    assert with_default.severity == "Info" and "fall back to default-src ('self')" in with_default.detail
+    (without,) = [f for f in check_csp(make_response({"Content-Security-Policy": "script-src 'self'; base-uri 'self'"}))
+                  if f.key == "no-object-src"]
+    assert without.severity == "Low"
