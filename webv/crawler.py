@@ -150,6 +150,14 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
     queue = deque([(start, 0)])
     pages: list[Page] = []
     fetched_final: set[str] = set()
+    # URLs whose query parameters are worth testing even though they aren't
+    # HTML pages we keep: links that redirect (?next=...) and non-HTML
+    # endpoints (downloads, JSON APIs: ?file=..., ?id=...).
+    param_only: dict[str, Page] = {}
+
+    def keep_params(u: str, status: int) -> None:
+        if urlsplit(u).query and u not in param_only:
+            param_only[u] = Page(url=u, status_code=status, html="")
 
     def enqueue(raw: str, base: str, depth: int) -> None:
         full = normalize_url(urljoin(base, raw.strip()))
@@ -178,6 +186,8 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
             continue
 
         final_url = normalize_url(str(res.url)) or str(res.url)
+        if res.history and url != final_url:
+            keep_params(url, res.history[0].status_code)
         if final_url != start and not scope.allows(final_url):
             logging.debug("Skipping %s: redirected out of scope to %s", url, final_url)
             continue
@@ -194,6 +204,8 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
             pages.append(Page(url=final_url, status_code=res.status_code, html=html, forms=forms, response=res))
             if on_page:
                 on_page(len(pages), len(queue), final_url)
+        else:
+            keep_params(final_url, res.status_code)
 
         if depth >= max_depth or soup is None:
             continue
@@ -209,5 +221,8 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
             for match in _JS_FETCH_RE.findall(script.get_text() or ""):
                 enqueue(match, final_url, depth + 1)
 
-    logging.info("Crawl discovered %d page(s).", len(pages))
-    return pages
+    known = {p.url for p in pages}
+    extra = [p for u, p in param_only.items() if u not in known]
+    logging.info("Crawl discovered %d page(s)%s.", len(pages),
+                 f" and {len(extra)} other parameterised URL(s)" if extra else "")
+    return pages + extra

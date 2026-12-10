@@ -68,3 +68,33 @@ def test_crawler_drops_off_origin_forms(make_server):
     base = make_server({"/": _html(body)})
     (page,) = crawl(WebvClient(), base + "/", max_depth=0)
     assert [f.action for f in page.forms] == [base + "/search"]
+
+
+def test_redirecting_and_non_html_links_keep_their_params(make_server):
+    """?next= on a redirecting link and ?file= on a text download must still become injection points."""
+    from webv.crawler import crawl
+    from webv.http_client import WebvClient
+    from webv.params import discover_injection_points
+
+    def home(h):
+        h.send_response(200)
+        h.send_header("Content-Type", "text/html")
+        h.end_headers()
+        h.wfile.write(b'<a href="/go?next=/">go</a> <a href="/download?file=a.txt">dl</a>')
+
+    def go(h):
+        h.send_response(302)
+        h.send_header("Location", "/")
+        h.end_headers()
+
+    def download(h):
+        h.send_response(200)
+        h.send_header("Content-Type", "text/plain")
+        h.end_headers()
+        h.wfile.write(b"file contents")
+
+    base = make_server({"/": home, "/go": go, "/download": download})
+    pages = crawl(WebvClient(), base + "/", max_depth=2)
+    params = {(p.url.split("?")[0], p.param) for p in discover_injection_points(pages)}
+    assert (base + "/go", "next") in params
+    assert (base + "/download", "file") in params
