@@ -227,6 +227,14 @@ VULN_INFO = {
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "Mozilla Observatory — https://developer.mozilla.org/en-US/observatory (checks redirection and HSTS together)",
     },
+    "Risky HTTP Methods": {
+        "description": "The server enables HTTP methods beyond what a normal website needs: TRACE, or write methods like PUT/DELETE/WebDAV verbs.",
+        "risk": "TRACE echoes requests (including cookies and Authorization headers) back, which has been used to bypass HttpOnly (Cross-Site Tracing). Unprotected PUT/DELETE or WebDAV can let anyone upload or delete files.",
+        "fix": "Disable TRACE (Apache: TraceEnable off) and only allow the methods each route actually needs; make sure write methods require authentication.",
+        "how_detected": "webv sent a TRACE request with a marker header and checked whether it was echoed, then sent OPTIONS and read the Allow / Access-Control-Allow-Methods headers. It never sends PUT or DELETE.",
+        "owasp_category": "A05:2021 — Security Misconfiguration",
+        "practice_target": "OWASP WSTG — Test HTTP Methods — https://owasp.org/www-project-web-security-testing-guide/",
+    },
 }
 
 

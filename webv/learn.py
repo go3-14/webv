@@ -30,6 +30,8 @@ _TOPIC_ALIASES = {
     "tls": "Weak TLS Protocol",
     "ssl": "Invalid SSL Certificate",
     "https-redirect": "No HTTP to HTTPS Redirect",
+    "methods": "Risky HTTP Methods",
+    "http-methods": "Risky HTTP Methods",
 }
 
 QUICKSTART = """

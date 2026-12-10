@@ -45,3 +45,24 @@ def test_https_redirect_flags_plain_http_content():
 
 def test_https_redirect_nothing_listening_is_fine():
     assert check_https_redirect(FakeClient({}), "https://a.test/") == []
+
+
+def test_http_methods_trace_echo_and_allow_header():
+    from webv.checks.http_methods import check_http_methods
+    client = FakeClient({
+        ("TRACE", "https://a.test/"): lambda kw: httpx.Response(200, text="TRACE / HTTP/1.1\r\nX-Webv-Trace: wvtrace"),
+        ("OPTIONS", "https://a.test/"): httpx.Response(200, headers={"Allow": "GET, POST, PUT, DELETE, OPTIONS"}),
+    })
+    findings = {f.key: f for f in check_http_methods(client, "https://a.test/")}
+    assert set(findings) == {"TRACE", "allow"}
+    assert "PUT" in findings["allow"].detail and findings["allow"].severity == "Info"
+    assert not any(m in ("PUT", "DELETE") for m, _, _ in client.calls)  # never sends write methods
+
+
+def test_http_methods_clean_server():
+    from webv.checks.http_methods import check_http_methods
+    client = FakeClient({
+        ("TRACE", "https://a.test/"): httpx.Response(405),
+        ("OPTIONS", "https://a.test/"): httpx.Response(204, headers={"Allow": "GET, HEAD, OPTIONS"}),
+    })
+    assert check_http_methods(client, "https://a.test/") == []
