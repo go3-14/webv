@@ -16,6 +16,7 @@ from .discovery import discover_seeds
 from .findings import Finding, dedupe
 from .http_client import WebvClient
 from .knowledge_base import get_info
+from .openapi import OpenAPIError, load_spec, points_from_spec
 from .params import InjectionPoint, discover_injection_points
 from .payloads import load_payloads
 from .progress import Progress
@@ -165,6 +166,22 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
             # Nothing discovered dynamically — fall back to the classic baseline.
             points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
         logging.info("Found %d injection point(s) across %d page(s).", len(points), len(pages))
+
+    api_points: list[InjectionPoint] = []
+    if config.openapi:
+        try:
+            api_points = points_from_spec(load_spec(config.openapi, client), config.url)
+        except OpenAPIError as e:
+            logging.error("OpenAPI import skipped: %s", e)
+    if api_points:
+        api_points = [p for p in api_points if scope.allows(p.url.replace("{", "").replace("}", ""))]
+        if config.read_only:
+            api_points = [p for p in api_points if p.method == "get"]
+        logging.info("OpenAPI: %d injection point(s) from %s.", len(api_points), config.openapi)
+        if config.is_fast or points == [_base_point(config.url, "q"), _base_point(config.url, "id")]:
+            points = []
+        known = {(p.url, p.method, p.param, p.location) for p in points}
+        points += [p for p in api_points if (p.url, p.method, p.param, p.location) not in known]
 
     point_checks = by_kind["point"]
     if "idor" in {c.name for c in point_checks} and not client.authenticated:

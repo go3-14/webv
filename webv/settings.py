@@ -52,6 +52,7 @@ SCAN_KEYS: dict[str, tuple[str, tuple[type, ...]]] = {
     "timeout": ("timeout", (int, float)),
     "retries": ("retries", (int,)),
     "rate": ("rate", (int, float)),
+    "openapi": ("openapi", (str,)),
     "explain": ("explain", (bool,)),
     "verbose": ("verbose", (bool,)),
     "quiet": ("quiet", (bool,)),
@@ -135,7 +136,7 @@ def load_scan_defaults(path: Path) -> dict:
             value = [str(v) for v in value] if norm in ("include", "exclude") else ",".join(str(v) for v in value)
         if norm in ("fail_on", "mode") and isinstance(value, str):
             value = value.lower()
-        if norm == "output" or norm == "auth" or norm == "baseline":
+        if norm in ("output", "auth", "baseline") or (norm == "openapi" and not value.startswith(("http://", "https://"))):
             # Relative paths are relative to the config file, not the cwd.
             p = Path(value).expanduser()
             if not p.is_absolute() and value != "-":

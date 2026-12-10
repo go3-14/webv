@@ -110,6 +110,7 @@ class ScanConfig:
     timeout: float = 10.0
     retries: int = 2
     progress: bool = False                        # live status line (interactive terminals)
+    openapi: str | None = None                    # OpenAPI/Swagger spec (path or URL) to import points from
 
     @property
     def is_fast(self) -> bool:

@@ -6,7 +6,7 @@ and de-duplicates so the same (url, param) pair isn't tested twice.
 """
 
 from dataclasses import dataclass
-from urllib.parse import parse_qs, parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
+from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlparse, urlsplit, urlunsplit
 
 from .crawler import Page
 
@@ -16,7 +16,7 @@ class InjectionPoint:
     url: str          # for query params: the page URL; for forms: the action URL
     method: str        # "get" or "post"
     param: str
-    location: str       # "query" | "form"
+    location: str       # "query" | "form" | "path" | "json"
     # Other fields of the same form as (name, default_value) pairs, submitted
     # unchanged while `param` is fuzzed (keeps CSRF tokens etc. valid).
     other_fields: tuple = ()
@@ -87,7 +87,21 @@ def point_url_with_value(point: InjectionPoint, value: str) -> str:
 
 def send_point(client, point: InjectionPoint, value: str, capture: bool = False, **kwargs):
     """Send one request with `value` injected into `point`. The single place
-    every active check goes through, so GET/POST handling stays consistent."""
+    every active check goes through, so GET/POST handling stays consistent.
+
+    Locations: "query" and "form" (crawled), plus "path" (a {param} placeholder
+    in the URL) and "json" (a top-level field of a JSON body) from OpenAPI.
+    """
+    if point.location == "path":
+        url = point.url.replace("{" + point.param + "}", quote(str(value), safe=""))
+        if point.method == "get":
+            return client.get(url, capture=capture, **kwargs)
+        return client.request(point.method.upper(), url, capture=capture,
+                              json=dict(point.other_fields) or None, **kwargs)
+    if point.location == "json":
+        body = dict(point.other_fields)
+        body[point.param] = value
+        return client.request(point.method.upper(), point.url, capture=capture, json=body, **kwargs)
     if point.method == "get" or point.location == "query":
         return client.get(point_url_with_value(point, value), capture=capture, **kwargs)
     data = _other_field_values(point)

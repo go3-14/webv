@@ -19,6 +19,7 @@ from .config import ScanConfig
 from .findings import Severity
 from .http_client import parse_header
 from .learn import print_quickstart, print_topic
+from .openapi import load_spec
 from .payloads import add_payload, list_payloads
 from .reporters import available_formats, parse_formats
 from .scanner import run_scan
@@ -162,6 +163,8 @@ def build_parser() -> argparse.ArgumentParser:
     http_g.add_argument("--retries", type=int, default=2,
                         help="Retries for network errors and HTTP 429/503 (honours Retry-After; default 2)")
     http_g.add_argument("--timeout", type=float, default=10.0, help="Per-request timeout in seconds (default 10)")
+    scan_p.add_argument("--openapi", metavar="FILE_OR_URL",
+                        help="Also test every GET/POST parameter documented in an OpenAPI/Swagger spec")
     scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
     scan_p.add_argument("-f", "--format", default="html",
                         help=f"Comma-separated report formats: {', '.join(available_formats())} (default: html)")
@@ -269,6 +272,7 @@ def main(argv=None) -> int:
             headers=dict(parse_header(h) for h in _as_list(args.header)), cookie=args.cookie,
             user_agent=args.user_agent, proxy=args.proxy, verify_tls=args.verify_tls, timeout=args.timeout,
             retries=max(0, args.retries),
+            openapi=args.openapi,
             progress=not args.quiet and not args.verbose and sys.stderr.isatty(),
         )
         try:
@@ -277,6 +281,8 @@ def main(argv=None) -> int:
             config.formats = parse_formats(args.format)
             if args.output == "-" and len(config.formats) != 1:
                 raise ValueError("-o - (stdout) needs exactly one --format")
+            if config.openapi and not config.openapi.startswith(("http://", "https://")):
+                load_spec(config.openapi)  # fail fast on a missing/invalid local spec
         except ValueError as e:
             logging.error("%s", e)
             return EXIT_ERROR
