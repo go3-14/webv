@@ -55,6 +55,14 @@ def render_markdown(result: ScanResult) -> str:
     if len(findings) > MAX_DETAILED:
         lines.append(f"\n_…and {len(findings) - MAX_DETAILED} more — see the full HTML/JSON report._")
 
+    repro = [f for f in findings if f.transcript and f.transcript.get("curl")]
+    if repro:
+        lines += ["", "<details><summary>Reproduce</summary>", ""]
+        for f in repro[:MAX_DETAILED]:
+            lines += [f"**{f.type}** — {f.url}" + (f" (`{f.param}`)" if f.param else ""), "",
+                      "```bash", f.transcript["curl"], "```", ""]
+        lines += ["</details>"]
+
     lines += ["", "<details><summary>How to fix</summary>", ""]
     for ftype in dict.fromkeys(f.type for f in findings):
         info = get_info(ftype)

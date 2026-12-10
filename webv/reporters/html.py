@@ -120,6 +120,11 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; word-break: 
         <p><b>Practice it legally:</b> {{ v.info.practice_target }}</p>
     </div>
     {% endif %}
+    {% if v.transcript and v.transcript.curl %}
+    <details><summary>Reproduce it yourself (curl)</summary>
+<pre>{{ v.transcript.curl }}</pre>
+    </details>
+    {% endif %}
     {% if v.transcript %}
     <details><summary>Request / response</summary>
 <pre>{{ v.transcript.method }} {{ v.transcript.url }}

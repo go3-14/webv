@@ -15,6 +15,7 @@ import httpx
 
 from . import __version__
 from .config import AuthConfig
+from .reproduce import curl_command
 
 
 class Transcript:
@@ -27,6 +28,7 @@ class Transcript:
         self.status_code = response.status_code
         body = response.text
         self.response_snippet = body[:2000]
+        self.curl = curl_command(request)
 
     def as_dict(self) -> dict:
         return {
@@ -34,6 +36,7 @@ class Transcript:
             "url": self.url,
             "status_code": self.status_code,
             "response_snippet": self.response_snippet,
+            "curl": self.curl,
         }
 
 
