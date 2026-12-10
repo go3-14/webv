@@ -306,3 +306,7 @@ learning. Scanning systems without permission is illegal in most places.
 ## Author
 
 Gopi K
+
+## License
+
+MIT. See [LICENSE](LICENSE).
