@@ -7,6 +7,8 @@ together so XFO-only sites aren't double-penalized, and CSP-only sites aren't
 falsely flagged.
 """
 
+from ..findings import Finding
+
 
 def check_clickjacking(response) -> list:
     xfo = response.headers.get("X-Frame-Options", "")
@@ -16,9 +18,12 @@ def check_clickjacking(response) -> list:
     if xfo or has_frame_ancestors:
         return []
 
-    return [{
-        "type": "Clickjacking",
-        "detail": "No X-Frame-Options header and no CSP frame-ancestors directive — page can be framed.",
-        "severity": "Medium",
-        "confidence": "High",
-    }]
+    return [Finding(
+        type="Clickjacking",
+        url=str(response.url),
+        site_wide=True,
+        cwe=1021,
+        detail="No X-Frame-Options header and no CSP frame-ancestors directive — page can be framed.",
+        severity="Medium",
+        confidence="High",
+    )]

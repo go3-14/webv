@@ -1,8 +1,18 @@
 {
+    "_comment": "Copy to auth.json (git-ignored). Keep only the block you need. Keys starting with _ are ignored.",
+
     "login_url": "http://localhost:3000/rest/user/login",
+    "login_format": "json",
     "username_field": "email",
     "password_field": "password",
     "username": "test@example.com",
     "password": "test1234",
-    "success_indicator": "authentication"
+    "success_indicator": "authentication",
+    "token_path": "authentication.token",
+
+    "_static_alternatives": {
+        "cookie": "session=abc123",
+        "bearer": "eyJhbGciOi...",
+        "headers": {"X-Api-Key": "..."}
+    }
 }

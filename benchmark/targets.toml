@@ -1,0 +1,44 @@
+# What webv must (and must not) find on each benchmark target.
+#
+# must:      every entry has to be matched by at least one finding
+#            (type = exact finding type; url / param = regexes, optional)
+# must_not:  no finding may match (false-positive guards)
+# max_severity: no finding may be above this (for the clean control)
+#
+# The "lab" target's expectations come from webv.lab.CHALLENGES and need no entry here.
+
+[clean]
+description = "Static site with good headers (negative control, served by run.py)"
+url = "http://127.0.0.1:{port}/"
+args = ["--mode", "normal"]
+max_severity = "Low"
+
+[juice-shop]
+description = "OWASP Juice Shop (single-page app)"
+url = "http://127.0.0.1:3000/"
+docker = true
+args = ["--js", "--mode", "normal", "--max-pages", "40"]
+must = [
+    { type = "SQL Injection", url = "/rest/products/search", param = "q" },
+]
+must_not = [
+    # Regression guard: the SPA answers 200 for every path - no fake exposed files.
+    { type = "Exposed Sensitive File", url = "/\\.(env|git/config|htpasswd)$" },
+]
+
+[dvwa]
+description = "DVWA at security level low (logged in)"
+url = "http://127.0.0.1:4280/index.php"
+docker = true
+setup = "dvwa"
+auth = "auth/dvwa.json"
+args = ["--deep", "--max-pages", "60",
+        # Pages that would reset the database, change the security level or the admin password.
+        "--exclude", "setup\\.php", "--exclude", "security\\.php", "--exclude", "vulnerabilities/csrf",
+        "--exclude", "phpinfo\\.php"]
+must = [
+    { type = "SQL Injection", url = "/vulnerabilities/sqli/", param = "id" },
+    { type = "XSS", url = "/vulnerabilities/xss_r/", param = "name" },
+    { type = "Path Traversal", url = "/vulnerabilities/fi/", param = "page" },
+    { type = "OS Command Injection", url = "/vulnerabilities/exec/", param = "ip" },
+]

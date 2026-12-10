@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "webv"
+dynamic = ["version"]
+description = "Web vulnerability scanner for developers testing their own sites — every finding explains itself."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Gopi K" }]
+keywords = ["security", "scanner", "appsec", "xss", "sqli", "owasp", "dast"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+dependencies = [
+    "httpx>=0.27",
+    "beautifulsoup4>=4.12",
+    "jinja2>=3.1",
+    "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+js = ["playwright>=1.40"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+webv = "webv.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/go3-14/webv"
+
+[tool.setuptools.dynamic]
+version = { attr = "webv.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["webv*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+webv = ["data/*.json", "data/*.txt"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]

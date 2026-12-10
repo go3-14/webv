@@ -1,6 +1,7 @@
 httpx
 beautifulsoup4
 jinja2
+tomli; python_version < "3.11"
 
 # Optional, only used in --deep mode if installed (JS-rendered crawling):
 # playwright

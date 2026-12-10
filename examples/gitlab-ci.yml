@@ -1,0 +1,23 @@
+# Example: scan a review/staging deployment in GitLab CI.
+# Copy into your .gitlab-ci.yml. The SARIF/JSON/HTML reports are kept as
+# artifacts and the Markdown summary is printed in the job log.
+webv:
+  stage: test
+  image: python:3.12-slim
+  variables:
+    TARGET_URL: "http://localhost:3000"     # your review app / staging URL
+  # services: [ ... start your app here, or point TARGET_URL at a deployed review app ... ]
+  script:
+    - pip install --quiet webv
+    - webv doctor "$TARGET_URL"
+    # --i-have-permission: this pipeline scans your own application.
+    # --strict fails the job if the scan was blind (login failed, nothing crawled, ...).
+    - webv scan "$TARGET_URL" --i-have-permission --strict --fail-on high
+        --format html,json,sarif,md --output webv-reports/
+        $( [ -f .webv-baseline.json ] && echo --baseline .webv-baseline.json )
+  after_script:
+    - cat webv-reports/*.md || true
+  artifacts:
+    when: always
+    paths: [webv-reports/]
+    expire_in: 30 days

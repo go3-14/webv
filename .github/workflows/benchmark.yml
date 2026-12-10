@@ -1,0 +1,67 @@
+name: Benchmark
+
+# Accuracy benchmark against known-vulnerable apps (see benchmark/), plus a
+# build-and-smoke-test of the Docker image. Slow, so manual + weekly.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  accuracy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Start vulnerable targets
+        run: docker compose -f benchmark/docker-compose.yml up -d
+      - run: pip install -e '.[js]'
+      - run: python -m playwright install --with-deps chromium
+      - name: Run benchmark (lab, clean control, Juice Shop, DVWA)
+        run: python benchmark/run.py --all
+      - name: Target logs on failure
+        if: failure()
+        run: docker compose -f benchmark/docker-compose.yml logs --tail 100
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-reports
+          path: benchmark/out/
+
+  docker-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t webv:ci .
+      - name: Bundled tools are detected
+        run: |
+          docker run --rm webv:ci --version
+          docker run --rm webv:ci doctor | tee doctor.txt
+          grep -E '^ok +nikto' doctor.txt
+          grep -E '^ok +nmap' doctor.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Image scans the practice lab
+        run: |
+          pip install -e .
+          webv lab --port 8088 &
+          sleep 2
+          docker run --rm --network host webv:ci scan http://127.0.0.1:8088/ \
+            --i-have-permission -q -f json -o - > report.json
+          python - <<'PY'
+          import json
+          r = json.load(open("report.json"))
+          types = {f["type"] for f in r["findings"]}
+          assert {"XSS", "SQL Injection", "Exposed Sensitive File"} <= types, types
+          print(f"ok: {len(r['findings'])} findings from the containerised scan")
+          PY

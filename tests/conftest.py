@@ -27,7 +27,7 @@ def make_server():
 
             def _dispatch(self):
                 path = self.path.split("?", 1)[0]
-                route = routes.get(path)
+                route = routes.get(path) or routes.get("*")  # "*" = catch-all route
                 if route is None:
                     self.send_response(404)
                     self.end_headers()
@@ -39,7 +39,7 @@ def make_server():
 
             def do_POST(self):
                 length = int(self.headers.get("Content-Length", 0))
-                self.rfile.read(length)
+                self.body = self.rfile.read(length)  # available to route handlers
                 self._dispatch()
 
         server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)

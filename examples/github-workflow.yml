@@ -1,0 +1,39 @@
+# Example: scan a preview deployment on every pull request.
+# Copy to .github/workflows/webv.yml in your own repository.
+name: webv
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  security-events: write   # upload SARIF to code scanning
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ... deploy or start your app here, e.g.:
+      # - run: docker compose up -d && npx wait-on http://localhost:3000
+
+      - uses: go3-14/webv@master
+        id: webv
+        with:
+          target: http://localhost:3000
+          i-have-permission: "true"     # you own this app
+          mode: normal
+          fail-on: high
+          baseline: .webv-baseline.json # optional
+
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always() && steps.webv.outputs.sarif != ''
+        with:
+          sarif_file: ${{ steps.webv.outputs.sarif }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webv-reports
+          path: webv-reports/

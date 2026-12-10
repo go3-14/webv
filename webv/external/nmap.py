@@ -2,6 +2,10 @@
 
 import logging
 import subprocess
+from urllib.parse import urlparse
+
+from ..findings import Finding
+from .dependencies import check_tool
 
 
 def run_nmap(host: str) -> str:
@@ -26,10 +30,20 @@ def parse_nmap(output: str) -> list:
     findings = []
     for line in output.split("\n"):
         if "open" in line and "/tcp" in line:
-            findings.append({
-                "type": "Open Port",
-                "detail": line.strip(),
-                "severity": "Medium",
-                "confidence": "High",
-            })
+            findings.append(Finding(
+                type="Open Port",
+                detail=line.strip(),
+                severity="Medium",
+                confidence="High",
+            ))
     return findings
+
+
+def nmap_check(url: str) -> list:
+    """Registry entry point: run Nmap against the target's host, if installed."""
+    if not check_tool("nmap"):
+        logging.info("Nmap not installed — skipping (install it to enable this check).")
+        return []
+    host = urlparse(url).hostname or url
+    logging.info("Running Nmap...")
+    return parse_nmap(run_nmap(host))

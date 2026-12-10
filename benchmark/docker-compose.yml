@@ -1,0 +1,23 @@
+# Known-vulnerable targets for the webv accuracy benchmark.
+# (The lab and the clean control site are served by run.py itself.)
+# Ports are bound to 127.0.0.1 only. Run: docker compose -f benchmark/docker-compose.yml up -d
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    ports: ["127.0.0.1:3000:3000"]
+
+  dvwa-db:
+    image: mariadb:11
+    environment:
+      MYSQL_ROOT_PASSWORD: dvwa-bench
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd
+
+  dvwa:
+    image: ghcr.io/digininja/dvwa:latest
+    depends_on: [dvwa-db]
+    environment:
+      DB_SERVER: dvwa-db
+      DEFAULT_SECURITY_LEVEL: low
+    ports: ["127.0.0.1:4280:80"]
