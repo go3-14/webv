@@ -4,13 +4,16 @@ the report writer.
 """
 
 import logging
+import shutil
 import textwrap
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
 from .baseline import apply_baseline
 from .checks import CheckSpec, ScanContext, select_checks
 from .config import ScanConfig
+from .coverage import Coverage, looks_like_spa
 from .crawler import crawl
 from .discovery import discover_seeds
 from .findings import Finding, dedupe
@@ -44,6 +47,9 @@ def _safe_run(check: CheckSpec, *args) -> list[Finding]:
         return check.run(*args) or []
     except Exception as e:  # noqa: BLE001 - deliberately broad
         logging.warning("Check '%s' failed: %s", check.name, e)
+        coverage = getattr(args[0], "coverage", None) if args else None
+        if coverage is not None:
+            coverage.failed(check.name, f"{type(e).__name__}: {e}")
         logging.debug("Check '%s' traceback", check.name, exc_info=True)
         return []
 
@@ -86,6 +92,9 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
 
         result = ScanResult(target=config.url, mode=config.mode, checks_run=[c.name for c in checks])
         ctx = ScanContext(client=client, config=config, payloads=load_payloads())
+        coverage = Coverage(js_rendering=config.use_playwright)
+        coverage.looks_like_spa = looks_like_spa(res.text if "html" in res.headers.get("content-type", "") else "")
+        ctx.coverage = result.coverage = coverage
         vulns: list[Finding] = []
         progress = Progress(enabled=config.progress)
         ctx.progress = progress
@@ -100,6 +109,14 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         result.findings = dedupe(vulns)
         result.finished_at = datetime.now(timezone.utc)
         result.request_stats = dict(client.stats)
+        if config.auth and (config.auth.is_static or config.auth.is_form_login):
+            coverage.auth = "ok" if client.authenticated else "failed"
+        coverage.requests = client.stats.get("requests", 0)
+        coverage.errors = client.stats.get("errors", 0)
+        coverage.throttled = client.stats.get("throttled", 0)
+        if not result.interrupted:
+            for warning in coverage.evaluate(config.mode):
+                logging.warning("Coverage: %s", warning)
         return result
     finally:
         client.close()
@@ -122,7 +139,10 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
     if config.explain:
         for check in by_kind["response"]:
             explain(check)
+    cov = ctx.coverage if ctx.coverage is not None else Coverage()
     for check in by_kind["site"]:
+        if check.name in ("nikto", "nmap") and not shutil.which(check.name):
+            cov.skip(check.name, f"{check.name} is not installed")
         if config.explain:
             explain(check)
         logging.info("Running %s check...", check.name)
@@ -132,6 +152,7 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
         logging.info("Fast mode — baseline fuzzing on the target URL only, no crawl.")
         passive(start_response)
         points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
+        cov.pages = 1
     else:
         max_depth = config.max_depth if config.is_deep else 1
         seeds: list[str] = []
@@ -147,6 +168,7 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
             ctx.progress.update(f"Crawling: {done}/{config.max_pages} pages · {queued} queued · {url}")
 
         js_points: list[InjectionPoint] = []
+        crawl_stats: dict = {}
         if config.use_playwright:
             try:
                 pages, js_points = js_crawl(client, config.url, scope, max_depth=max_depth,
@@ -154,8 +176,9 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
                                             on_page=on_page)
             except JSCrawlUnavailable as e:
                 logging.warning("%s — falling back to the HTML crawler.", e)
+                cov.js_rendering = False
                 pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
-                              seeds=seeds, on_page=on_page)
+                              seeds=seeds, on_page=on_page, stats=crawl_stats)
             else:
                 # Seeds from robots/sitemap still go through the plain crawler.
                 if seeds:
@@ -165,8 +188,11 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
                     pages += [p for p in extra if p.url not in known]
         else:
             pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
-                          seeds=seeds, on_page=on_page)
+                          seeds=seeds, on_page=on_page, stats=crawl_stats)
         ctx.progress.clear()
+        cov.pages = len(pages)
+        cov.forms = sum(len(p.forms) for p in pages)
+        cov.out_of_scope_links = crawl_stats.get("out_of_scope", 0)
         result.endpoints = [p.url for p in pages if p.url != config.url]
         # Passive checks on every crawled page; site-wide findings (a missing
         # header, a cookie flag) collapse into one finding during dedupe.
@@ -184,6 +210,7 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
         if not points:
             # Nothing discovered dynamically — fall back to the classic baseline.
             points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
+            cov.fallback_points = True
         logging.info("Found %d injection point(s) across %d page(s).", len(points), len(pages))
 
     api_points: list[InjectionPoint] = []
@@ -199,13 +226,18 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
         logging.info("OpenAPI: %d injection point(s) from %s.", len(api_points), config.openapi)
         if config.is_fast or points == [_base_point(config.url, "q"), _base_point(config.url, "id")]:
             points = []
+            cov.fallback_points = False
         known = {(p.url, p.method, p.param, p.location) for p in points}
         points += [p for p in api_points if (p.url, p.method, p.param, p.location) not in known]
 
     point_checks = by_kind["point"]
     if "idor" in {c.name for c in point_checks} and not client.authenticated:
         logging.info("IDOR check needs an authenticated session — skipping it.")
+        cov.skip("idor", "needs an authenticated session (--auth)")
         point_checks = [c for c in point_checks if c.name != "idor"]
+    cov.points = Counter(p.location for p in points)
+    if config.read_only and not config.is_fast:
+        cov.skip("POST forms", "--read-only")
     if point_checks:
         if config.explain:
             for check in point_checks:

@@ -33,6 +33,13 @@ def render_markdown(result: ScanResult) -> str:
         lines += [f"_{suppressed} finding(s) suppressed by the baseline._", ""]
     if result.interrupted:
         lines += ["> ⚠️ Scan was interrupted — results are partial.", ""]
+    for warning in result.warnings:
+        lines += [f"> ⚠️ **Blind spot:** {_cell(warning, 400)}", ""]
+    cov = result.coverage
+    if cov is not None:
+        pts = ", ".join(f"{n} {loc}" for loc, n in sorted(cov.points.items())) or "none"
+        lines += [f"_Coverage: {cov.pages} page(s), {cov.forms} form(s), injection points: {pts}"
+                  + (f", auth: {cov.auth}" if cov.auth != "none" else "") + "._", ""]
 
     if not findings:
         lines.append("✅ No findings.")

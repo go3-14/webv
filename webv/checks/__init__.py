@@ -34,6 +34,7 @@ class ScanContext:
     # Set on Ctrl+C so worker threads stop picking up new work.
     cancelled: threading.Event = field(default_factory=threading.Event)
     progress: object = None   # webv.progress.Progress, or None
+    coverage: object = None   # webv.coverage.Coverage, or None
 
 
 @dataclass(frozen=True)

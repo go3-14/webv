@@ -137,7 +137,8 @@ def _parse_forms(soup: BeautifulSoup, page_url: str) -> list:
 
 
 def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int = 25,
-          scope: Scope | None = None, seeds: list[str] | None = None, on_page=None) -> list[Page]:
+          scope: Scope | None = None, seeds: list[str] | None = None, on_page=None,
+          stats: dict | None = None) -> list[Page]:
     """Breadth-first crawl within `scope` (default: same origin, minus logout/
     delete-style links). Returns every HTML page fetched (including the start
     page), each with its in-scope forms attached. `seeds` (e.g. from
@@ -152,7 +153,12 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
 
     def enqueue(raw: str, base: str, depth: int) -> None:
         full = normalize_url(urljoin(base, raw.strip()))
-        if not full or full in seen or _is_asset(full) or not scope.allows(full):
+        if not full or full in seen or _is_asset(full):
+            return
+        if not scope.allows(full):
+            if stats is not None:
+                stats["out_of_scope"] = stats.get("out_of_scope", 0) + 1
+            seen.add(full)
             return
         path_key = urlsplit(full)._replace(query="").geturl()
         if urlsplit(full).query:

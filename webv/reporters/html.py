@@ -75,6 +75,7 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; word-break: 
         <span><b>webv</b> {{ version }}</span>
     </div>
     {% if interrupted %}<div class="banner">&#9888; The scan was interrupted — this report is partial.</div>{% endif %}
+    {% for w in warnings %}<div class="banner">&#9888; <b>Blind spot:</b> {{ w }}</div>{% endfor %}
 </div></div>
 <div class="container">
 <div class="summary">
@@ -132,6 +133,23 @@ HTTP {{ v.transcript.status_code }}
 {% endfor %}
 {% endif %}
 
+{% if coverage %}
+<h2>Coverage</h2>
+<div class="card">
+    <p class="legend">What webv actually tested. A clean report only means something if this looks complete.</p>
+    <ul>
+        <li>Pages crawled: <b>{{ coverage.pages }}</b>, forms found: <b>{{ coverage.forms }}</b>
+            {% if coverage.out_of_scope_links %}({{ coverage.out_of_scope_links }} link(s) out of scope or excluded){% endif %}</li>
+        <li>Injection points tested:
+            {% for loc, n in coverage.injection_points.items() %}<b>{{ n }}</b> {{ loc }}{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
+            {% if coverage.fallback_points_only %}(guessed parameters only){% endif %}</li>
+        <li>Authentication: <b>{{ coverage.auth }}</b> &middot; JavaScript rendering: <b>{{ "on" if coverage.js_rendering else "off" }}</b></li>
+        <li>Requests: {{ coverage.requests }} ({{ coverage.errors }} failed, {{ coverage.throttled }} rate-limited)</li>
+        {% for name, why in coverage.checks_skipped.items() %}<li>Skipped <b>{{ name }}</b>: {{ why }}</li>{% endfor %}
+        {% for name, err in coverage.checks_failed.items() %}<li>Check <b>{{ name }}</b> crashed: {{ err }}</li>{% endfor %}
+    </ul>
+</div>
+{% endif %}
 {% if endpoints %}
 <details><summary><b>Discovered endpoints ({{ endpoints|length }})</b></summary>
 <ul>{% for ep in endpoints %}<li class="where">{{ ep }}</li>{% endfor %}</ul>
@@ -181,4 +199,6 @@ def render_html(result: ScanResult) -> str:
         duration=f"{duration:.1f}s" if duration is not None else None,
         requests=result.request_stats.get("requests"),
         checks_run=result.checks_run,
+        warnings=result.warnings,
+        coverage=result.coverage.to_dict() if result.coverage is not None else None,
     )

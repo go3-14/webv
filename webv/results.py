@@ -22,6 +22,11 @@ class ScanResult:
     tool_version: str = __version__
     report_paths: list = field(default_factory=list)
     request_stats: dict = field(default_factory=dict)
+    coverage: object = None  # webv.coverage.Coverage
+
+    @property
+    def warnings(self) -> list[str]:
+        return list(getattr(self.coverage, "warnings", []) or [])
 
     @property
     def active_findings(self) -> list[Finding]:

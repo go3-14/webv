@@ -32,6 +32,13 @@ def print_summary(result: ScanResult, stream=None) -> None:
         out.append(c(f"{suppressed} finding(s) suppressed by baseline", _DIM))
     if result.interrupted:
         out.append(c("Scan interrupted — results are partial.", _COLOR["Medium"]))
+    cov = result.coverage
+    if cov is not None:
+        pts = ", ".join(f"{n} {loc}" for loc, n in sorted(cov.points.items())) or "none"
+        out.append(c(f"Coverage: {cov.pages} page(s), {cov.forms} form(s), injection points: {pts}"
+                     + (f", auth: {cov.auth}" if cov.auth != "none" else ""), _DIM))
+    for warning in result.warnings:
+        out.append(c(f"⚠ {warning}", _COLOR["Medium"]))
     if findings:
         out.append("")
         def label(f) -> str:

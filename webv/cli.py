@@ -180,6 +180,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Write every finding of this scan to FILE as the new baseline")
     scan_p.add_argument("--checks", help="Comma-separated allow-list of checks to run (see `webv checks`)")
     scan_p.add_argument("--skip-checks", help="Comma-separated checks to skip")
+    scan_p.add_argument("--strict", action="store_true",
+                        help="Exit with code 2 if the scan had blind spots (failed login, nothing crawled, "
+                             "many failed requests) — so CI can't pass a scan that didn't really look")
     scan_p.add_argument("--i-have-permission", action="store_true", help="Skip the interactive authorization prompt")
 
     add_p = sub.add_parser("add", help="Add a custom payload")
@@ -308,6 +311,9 @@ def main(argv=None) -> int:
         print_summary(result, stream=sys.stderr if args.output == "-" else sys.stdout)
         if result.interrupted:
             return EXIT_INTERRUPTED
+        if args.strict and result.warnings:
+            logging.error("--strict: the scan had %d blind spot(s) (see above) — failing.", len(result.warnings))
+            return EXIT_ERROR
         return exit_code_for(result, args.fail_on)
 
     elif args.command == "add":

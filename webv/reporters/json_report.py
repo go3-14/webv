@@ -32,6 +32,8 @@ def to_json_dict(result: ScanResult, include_lessons: bool = True) -> dict:
         "checks_run": result.checks_run,
         "requests": result.request_stats,
         "endpoints": result.endpoints,
+        "coverage": result.coverage.to_dict() if result.coverage is not None else None,
+        "warnings": result.warnings,
         "findings": findings,
     }
 
