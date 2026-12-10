@@ -48,3 +48,36 @@ def test_hsts_weak_policies():
         "short-max-age", "no-include-subdomains"}
     assert "max-age-zero" in _keys(check_hsts(make_response({"Strict-Transport-Security": "max-age=0"})))
     assert check_hsts(make_response({"Strict-Transport-Security": "max-age=0"}, url="http://app.test/")) == []
+
+
+def test_info_disclosure_version_headers_and_stack_trace():
+    from webv.checks.info_disclosure import check_info_disclosure
+    res = make_response({"Server": "Apache/2.4.29 (Ubuntu)", "X-Powered-By": "PHP/7.2.1"},
+                        body="<pre>Traceback (most recent call last):\n  File \"app.py\", line 3</pre>")
+    keys = _keys(check_info_disclosure(res))
+    assert keys == {"header:Server", "header:X-Powered-By", "debug:Python"}
+
+
+def test_info_disclosure_quiet_on_clean_page():
+    from webv.checks.info_disclosure import check_info_disclosure
+    res = make_response({"Server": "nginx"}, body="<html>Version 10.2 released! Call 192.1680.1.1</html>")
+    assert check_info_disclosure(res) == []
+
+
+def test_info_disclosure_private_ip():
+    from webv.checks.info_disclosure import check_info_disclosure
+    (f,) = check_info_disclosure(make_response(body="<!-- backend: 10.0.3.17:8080 -->"))
+    assert f.key == "private-ip" and "10.0.3.17" in f.detail
+
+
+def test_info_disclosure_framework_signatures():
+
+    from webv.checks.info_disclosure import check_info_disclosure
+    samples = {
+        "debug:Laravel / Whoops": "<h1>Exception</h1> in Illuminate\\Database\\Connection",
+        "debug:Java": "java.lang.NullPointerException\n\tat org.springframework.web.Foo.bar(Foo.java:42)",
+        "debug:PHP": "<b>Fatal error</b>:  Uncaught Error in /var/www/a.php on line <b>12</b>",
+        "debug:Node.js": "TypeError: x\n    at Object.<anonymous> (/srv/app/index.js:10:5)",
+    }
+    for key, body in samples.items():
+        assert key in _keys(check_info_disclosure(make_response(body=body))), key

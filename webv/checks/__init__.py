@@ -55,6 +55,7 @@ def _registry() -> list[CheckSpec]:
     from .headers import check_headers
     from .hsts import check_hsts
     from .idor import check_idor_point
+    from .info_disclosure import check_info_disclosure
     from .redirect import check_open_redirect, check_open_redirect_point
     from .sqli import check_sql_point
     from .ssl_tls import check_ssl
@@ -73,6 +74,8 @@ def _registry() -> list[CheckSpec]:
                   "Content-Security-Policy strength (unsafe-inline, wildcards, ...)", topic="Weak CSP"),
         CheckSpec("hsts", "response", lambda ctx, res: check_hsts(res),
                   "Strict-Transport-Security strength (max-age, includeSubDomains)", topic="Weak HSTS"),
+        CheckSpec("info_disclosure", "response", lambda ctx, res: check_info_disclosure(res),
+                  "Version headers, stack traces / debug pages, internal IPs", topic="Information Disclosure"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),

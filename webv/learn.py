@@ -20,6 +20,8 @@ _TOPIC_ALIASES = {
     "exposed-files": "Exposed Sensitive File",
     "csp": "Weak CSP",
     "hsts": "Weak HSTS",
+    "info-disclosure": "Information Disclosure",
+    "disclosure": "Information Disclosure",
 }
 
 QUICKSTART = """

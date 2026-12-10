@@ -179,6 +179,14 @@ VULN_INFO = {
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "hstspreload.org — check any domain's HSTS configuration and preload eligibility",
     },
+    "Information Disclosure": {
+        "description": "The application reveals internal details: exact software versions, stack traces or debug pages, or internal network addresses.",
+        "risk": "Version numbers let attackers look up known CVEs for exactly what you run; stack traces and debug pages leak file paths, code, queries and sometimes secrets; internal IPs help map the network behind the site.",
+        "fix": "Remove version details from Server/X-Powered-By headers, turn off debug mode in production (DEBUG=False, APP_DEBUG=false, customErrors on), and show generic error pages while logging details server-side.",
+        "how_detected": "Response headers were checked for version numbers, and page bodies were matched against signatures that only appear in real framework error pages and stack traces (Python tracebacks, Django/Werkzeug debuggers, PHP fatal errors, Java/Node stack frames, ASP.NET error pages) plus private IPv4 ranges.",
+        "owasp_category": "A05:2021 — Security Misconfiguration",
+        "practice_target": "PortSwigger Web Security Academy — Information disclosure labs — https://portswigger.net/web-security/information-disclosure",
+    },
 }
 
 
