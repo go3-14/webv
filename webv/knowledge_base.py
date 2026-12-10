@@ -30,10 +30,13 @@ VULN_INFO = {
     },
     "Missing Header": {
         "description": "One or more recommended HTTP security headers are absent from the response.",
-        "risk": "Increased exposure to clickjacking, MIME sniffing, and cross-site scripting attacks.",
-        "fix": "Add X-Frame-Options, Content-Security-Policy, and X-Content-Type-Options to all responses.",
-        "how_detected": "The response headers were read directly and compared against a checklist of "
-                         "commonly-recommended security headers.",
+        "risk": "Increased exposure to cross-site scripting (no CSP), MIME-sniffing attacks (no "
+                "X-Content-Type-Options), URL leakage via the Referer header, and SSL stripping (no HSTS on HTTPS).",
+        "fix": "Send Content-Security-Policy, X-Content-Type-Options: nosniff and Referrer-Policy (e.g. "
+               "strict-origin-when-cross-origin) on every response, and Strict-Transport-Security on HTTPS. "
+               "Framing protection is covered separately by the clickjacking check.",
+        "how_detected": "The headers of every crawled page were compared against a checklist of recommended "
+                         "security headers (HSTS only on HTTPS responses); the result is reported once per site.",
         "owasp_category": "A05:2021 — Security Misconfiguration",
         "practice_target": "securityheaders.com — scan any site you own to see your own header grade.",
     },
