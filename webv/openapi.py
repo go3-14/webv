@@ -165,8 +165,9 @@ def points_from_spec(spec: dict, target: str) -> list[InjectionPoint]:
                                              location="path", original_value=str(path_values[pname]),
                                              other_fields=tuple(body_fields.items()) if method == "post" else ()))
             for qname, qval in query_values.items():
-                points.append(InjectionPoint(url=url_for(), method="get", param=qname, location="query",
-                                             original_value=str(qval)))
+                points.append(InjectionPoint(url=url_for(), method=method, param=qname, location="query",
+                                             original_value=str(qval),
+                                             other_fields=tuple(body_fields.items()) if method == "post" else ()))
             if method == "post":
                 for fname, fval in body_fields.items():
                     others = tuple((k, v) for k, v in body_fields.items() if k != fname)

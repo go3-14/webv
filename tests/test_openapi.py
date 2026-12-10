@@ -31,6 +31,28 @@ def test_points_from_openapi3():
     assert all(p.method in ("get", "post") for p in points.values())  # DELETE skipped
 
 
+def test_query_params_of_post_operations_are_sent_with_post(make_server):
+    from webv.http_client import WebvClient
+    from webv.params import send_point
+
+    spec = {"openapi": "3.0.0", "paths": {"/search": {"post": {"parameters": [
+        {"name": "term", "in": "query", "schema": {"type": "string", "example": "a"}}]}}}}
+    (p,) = points_from_spec(spec, "https://app.test/")
+    assert p.location == "query" and p.method == "post"
+
+    seen = []
+
+    def handler(h):
+        seen.append((h.command, h.path))
+        h.send_response(200)
+        h.end_headers()
+
+    base = make_server({"/search": handler})
+    (p,) = points_from_spec(spec, base + "/")
+    send_point(WebvClient(), p, "x1")
+    assert seen == [("POST", "/search?term=x1")]
+
+
 def test_points_from_swagger2():
     spec = {"swagger": "2.0", "basePath": "/v2", "paths": {"/pet": {"post": {"parameters": [
         {"in": "body", "name": "body", "schema": {"properties": {"name": {"type": "string", "example": "rex"}}}}]}}}}

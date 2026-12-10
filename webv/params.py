@@ -102,8 +102,11 @@ def send_point(client, point: InjectionPoint, value: str, capture: bool = False,
         body = dict(point.other_fields)
         body[point.param] = value
         return client.request(point.method.upper(), point.url, capture=capture, json=body, **kwargs)
-    if point.method == "get" or point.location == "query":
+    if point.method == "get":
         return client.get(point_url_with_value(point, value), capture=capture, **kwargs)
+    if point.location == "query":  # e.g. POST /search?term= from an OpenAPI spec
+        return client.request(point.method.upper(), point_url_with_value(point, value), capture=capture,
+                              json=dict(point.other_fields) or None, **kwargs)
     data = _other_field_values(point)
     data[point.param] = value
     return client.post(point.url, data=data, capture=capture, **kwargs)
