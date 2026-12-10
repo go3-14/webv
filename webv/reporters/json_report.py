@@ -1,0 +1,39 @@
+"""Machine-readable JSON report (stable schema, versioned)."""
+
+import json
+
+from ..findings import sort_findings
+from ..knowledge_base import get_info
+from ..results import ScanResult
+
+SCHEMA_VERSION = 1
+
+
+def to_json_dict(result: ScanResult, include_lessons: bool = True) -> dict:
+    findings = []
+    for f in sort_findings(result.findings):
+        d = f.to_dict()
+        if include_lessons:
+            info = get_info(f.type)
+            d["owasp"] = info.get("owasp_category")
+            d["fix"] = info.get("fix")
+        findings.append(d)
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "tool": {"name": "webv", "version": result.tool_version},
+        "target": result.target,
+        "mode": result.mode,
+        "started_at": result.started_at.isoformat(),
+        "finished_at": result.finished_at.isoformat() if result.finished_at else None,
+        "duration_seconds": result.duration_seconds,
+        "interrupted": result.interrupted,
+        "overall_risk": result.overall_risk,
+        "counts": result.counts(),
+        "checks_run": result.checks_run,
+        "endpoints": result.endpoints,
+        "findings": findings,
+    }
+
+
+def render_json(result: ScanResult) -> str:
+    return json.dumps(to_json_dict(result), indent=2, ensure_ascii=False)

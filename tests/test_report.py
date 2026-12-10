@@ -45,3 +45,18 @@ def test_parse_formats_rejects_unknown():
     import pytest
     with pytest.raises(ValueError):
         parse_formats("html,pdf")
+
+
+def test_json_report_schema():
+    import json
+
+    from webv.reporters.json_report import render_json
+
+    r = _result([Finding(type="XSS", detail="d", severity="High", confidence="High", url="http://x/?q=1", param="q"),
+                 Finding(type="Missing Header", detail="CSP", severity="Low", confidence="High")])
+    data = json.loads(render_json(r))
+    assert data["schema_version"] == 1 and data["tool"]["name"] == "webv"
+    assert data["counts"]["High"] == 1 and data["counts"]["Low"] == 1
+    assert data["overall_risk"] == "High"
+    first = data["findings"][0]
+    assert first["type"] == "XSS" and first["fingerprint"] and first["owasp"].startswith("A03")
