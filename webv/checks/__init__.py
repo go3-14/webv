@@ -35,12 +35,15 @@ class ScanContext:
     cancelled: threading.Event = field(default_factory=threading.Event)
     progress: object = None   # webv.progress.Progress, or None
     coverage: object = None   # webv.coverage.Coverage, or None
+    # Filled by the scanner after crawling, for "after" checks.
+    pages: list = field(default_factory=list)    # crawler.Page
+    points: list = field(default_factory=list)   # params.InjectionPoint (after scope/read-only filters)
 
 
 @dataclass(frozen=True)
 class CheckSpec:
     name: str
-    kind: str                       # "response" | "site" | "point"
+    kind: str                       # "response" | "site" | "point" | "after" (once, after fuzzing)
     run: Callable[..., list[Finding]]
     description: str
     modes: frozenset = ALL_MODES
@@ -82,6 +85,7 @@ def _registry() -> list[CheckSpec]:
     from .ssl_tls import check_ssl, check_tls_protocols
     from .ssrf import check_ssrf_point
     from .ssti import check_ssti_point
+    from .stored_xss import check_stored_xss
     from .xss import check_xss_point
 
     return [
@@ -159,6 +163,10 @@ def _registry() -> list[CheckSpec]:
         CheckSpec("idor", "point", lambda ctx, p: check_idor_point(ctx.client, p),
                   "Adjacent-ID IDOR heuristic (needs --enable-idor and auth)",
                   default_on=False, topic="Potential IDOR"),
+        # --- once, after fuzzing ---
+        CheckSpec("stored_xss", "after", check_stored_xss,
+                  "Stored XSS: submit a marker via POST forms, then re-read every page",
+                  modes=frozenset({"normal", "deep"}), topic="Stored XSS"),
     ]
 
 

@@ -21,6 +21,7 @@ import secrets
 import sqlite3
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 from urllib.parse import parse_qs, urlsplit
 
@@ -46,6 +47,9 @@ CHALLENGES: list[Challenge] = [
     Challenge("reflected-xss", "Reflected XSS in search", "xss", "/search?q=shoes", "XSS", "q",
               "Search for <script>alert(1)</script> and view the page source: your tag is in the HTML unescaped.",
               fixed="/safe/search?q=shoes"),
+    Challenge("stored-xss", "Stored XSS in the guestbook", "stored-xss", "/guestbook", "Stored XSS", "message",
+              "Sign the guestbook with <b onmouseover=alert(1)>hi</b>, then reload: everyone who opens the page now "
+              "gets your markup.", fixed="/safe/guestbook"),
     Challenge("sqli", "SQL injection in the product page", "sqli", "/product?id=1", "SQL Injection", "id",
               "Try id=1' (a database error leaks) then id=1 OR 1=1 (every product is listed).",
               fixed="/safe/product?id=1"),
@@ -138,7 +142,10 @@ def _page(title: str, body: str) -> str:
 
 
 class _DB:
+    GUESTBOOK_MAX = 50
+
     def __init__(self):
+        self.guestbook = {False: deque(maxlen=self.GUESTBOOK_MAX), True: deque(maxlen=self.GUESTBOOK_MAX)}
         self.conn = sqlite3.connect(":memory:", check_same_thread=False)
         self.lock = threading.Lock()
         self.conn.execute("create table products(id integer, name text, price real)")
@@ -200,7 +207,7 @@ class LabHandler(http.server.BaseHTTPRequestHandler):
     # -- pages -----------------------------------------------------------
     def home(self, p):
         links = "".join(f'<li><a href="{html.escape(c.path)}">{html.escape(c.title)}</a></li>' for c in CHALLENGES
-                        if "?" in c.path or c.path in ("/account", "/login"))
+                        if "?" in c.path or c.path in ("/account", "/login", "/guestbook"))
         self._send(_page("webv practice lab", "<p>A deliberately vulnerable shop. Everything here is simulated "
                          f"and local-only.</p><ul>{links}</ul>"),
                    headers=(("Set-Cookie", f"session={secrets.token_hex(8)}; Path=/"),))
@@ -215,6 +222,22 @@ class LabHandler(http.server.BaseHTTPRequestHandler):
         shown = html.escape(q) if safe else q
         self._send(_page("Search", f'<form action="{"/safe" if safe else ""}/search"><input name="q" '
                          f'value="{html.escape(q)}"></form><p>Results for {shown}: none.</p>'))
+
+    def guestbook(self, p, safe=False):
+        entries = self.db.guestbook[safe]
+        if self.command == "POST" and p.get("message"):
+            with self.db.lock:
+                entries.append((p.get("name", "anonymous")[:200], p["message"][:2000]))
+            self.send_response(303)
+            self.send_header("Location", "/safe/guestbook" if safe else "/guestbook")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        show = html.escape if safe else (lambda x: x)
+        items = "".join(f"<li><b>{show(n)}</b>: {show(m)}</li>" for n, m in reversed(entries)) or "<li>No entries yet.</li>"
+        action = "/safe/guestbook" if safe else "/guestbook"
+        self._send(_page("Guestbook", f'<form method="post" action="{action}"><input name="name" placeholder="Name">'
+                         f'<textarea name="message"></textarea><button>Sign</button></form><ul>{items}</ul>'))
 
     def product(self, p, safe=False):
         pid = p.get("id", "1")
@@ -292,6 +315,8 @@ ROUTES = {
     "/challenges": LabHandler.challenges,
     "/search": LabHandler.search,
     "/safe/search": lambda h, p: h.search(p, safe=True),
+    "/guestbook": LabHandler.guestbook,
+    "/safe/guestbook": lambda h, p: h.guestbook(p, safe=True),
     "/product": LabHandler.product,
     "/safe/product": lambda h, p: h.product(p, safe=True),
     "/download": LabHandler.download,

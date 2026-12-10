@@ -125,7 +125,7 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
 def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, result: ScanResult,
                 vulns: list[Finding]) -> None:
     config, client = ctx.config, ctx.client
-    by_kind = {k: [c for c in checks if c.kind == k] for k in ("response", "site", "point")}
+    by_kind = {k: [c for c in checks if c.kind == k] for k in ("response", "site", "point", "after")}
     scope = Scope.build(config.url, config.include, config.exclude, config.scope_subdomains,
                         config.default_excludes)
 
@@ -191,6 +191,7 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
                           seeds=seeds, on_page=on_page, stats=crawl_stats)
         ctx.progress.clear()
         cov.pages = len(pages)
+        ctx.pages = pages
         cov.forms = sum(len(p.forms) for p in pages)
         cov.out_of_scope_links = crawl_stats.get("out_of_scope", 0)
         result.endpoints = [p.url for p in pages if p.url != config.url]
@@ -244,6 +245,16 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
                 explain(check)
         logging.info("Fuzzing %d injection point(s)...", len(points))
         _fuzz_points(ctx, points, point_checks, vulns)
+
+    # Checks that need the whole picture (e.g. stored XSS: submit, then re-read every page).
+    ctx.points = points
+    for check in by_kind["after"]:
+        if ctx.cancelled.is_set():
+            break
+        if config.explain:
+            explain(check)
+        logging.info("Running %s check...", check.name)
+        vulns.extend(_safe_run(check, ctx))
 
 
 def _fuzz_points(ctx: ScanContext, points: list[InjectionPoint], checks: list[CheckSpec],

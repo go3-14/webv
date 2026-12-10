@@ -50,6 +50,8 @@ _TOPIC_ALIASES = {
     "source-maps": "Exposed Source Map",
     "sourcemaps": "Exposed Source Map",
     "jwt": "Weak JWT",
+    "stored-xss": "Stored XSS",
+    "persistent-xss": "Stored XSS",
 }
 
 QUICKSTART = """

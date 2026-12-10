@@ -310,6 +310,14 @@ VULN_INFO = {
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "webv lab (the 'JWT' challenge); PortSwigger Web Security Academy — JWT attacks labs (free): https://portswigger.net/web-security/jwt",
     },
+    "Stored XSS": {
+        "description": "User input is saved by the server (a comment, profile field, ticket...) and later shown to other users without escaping.",
+        "risk": "Unlike reflected XSS, nobody has to click a crafted link: every visitor of the page runs the attacker's script — including admins viewing a support ticket. It is used to steal sessions, act as the victim and spread worms.",
+        "fix": "HTML-encode user content when rendering it (use your template engine's auto-escaping and never mark user input 'safe'). If users may post rich text, sanitise it with an allow-list sanitiser (e.g. DOMPurify, bleach). Add a Content-Security-Policy as defence in depth.",
+        "how_detected": "webv submitted a unique, inert marker element through each POST form field, then re-loaded the crawled pages and the page each submission landed on, looking for that exact element unescaped. Finding it means arbitrary HTML is stored and served as-is.",
+        "owasp_category": "A03:2021 — Injection",
+        "practice_target": "webv lab (the guestbook challenge); PortSwigger Web Security Academy — stored XSS labs (free): https://portswigger.net/web-security/cross-site-scripting/stored",
+    },
 }
 
 
