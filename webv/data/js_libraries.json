@@ -1,0 +1,270 @@
+{
+ "jquery": {
+  "name": "jQuery",
+  "url": [
+   "jquery[.-](\\d+\\.\\d+\\.\\d+)(?:\\.slim)?(?:\\.min)?\\.js",
+   "/jquery/(\\d+\\.\\d+\\.\\d+)/",
+   "jquery@(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "banner": [
+   "jQuery (?:JavaScript Library )?v(\\d+\\.\\d+\\.\\d+)",
+   "jquery\\.com.*?v?(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "1.9.0",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2012-6708"
+    ],
+    "summary": "XSS via selector strings ($('<img onerror=...>'))"
+   },
+   {
+    "below": "3.0.0",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2015-9251"
+    ],
+    "summary": "XSS when loading cross-domain Ajax responses as script"
+   },
+   {
+    "below": "3.4.0",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2019-11358"
+    ],
+    "summary": "Prototype pollution in jQuery.extend(true, ...)"
+   },
+   {
+    "below": "3.5.0",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2020-11022",
+     "CVE-2020-11023"
+    ],
+    "summary": "XSS when passing untrusted HTML to .html()/.append() and friends"
+   }
+  ]
+ },
+ "jquery-ui": {
+  "name": "jQuery UI",
+  "url": [
+   "jquery-ui[.-](\\d+\\.\\d+\\.\\d+)(?:\\.custom)?(?:\\.min)?\\.js",
+   "/jqueryui/(\\d+\\.\\d+\\.\\d+)/",
+   "jquery-ui@(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "banner": [
+   "jQuery UI - v(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "1.13.0",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2021-41182",
+     "CVE-2021-41183",
+     "CVE-2021-41184"
+    ],
+    "summary": "XSS via untrusted option values (altField, of, *Text options)"
+   },
+   {
+    "below": "1.13.2",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2022-31160"
+    ],
+    "summary": "XSS in checkboxradio label refresh"
+   }
+  ]
+ },
+ "angularjs": {
+  "name": "AngularJS (1.x)",
+  "url": [
+   "angular[.-](\\d+\\.\\d+\\.\\d+)(?:\\.min)?\\.js",
+   "/angular\\.js/(\\d+\\.\\d+\\.\\d+)/",
+   "angular@(\\d+\\.\\d+\\.\\d+)",
+   "/angularjs/(\\d+\\.\\d+\\.\\d+)/"
+  ],
+  "banner": [
+   "AngularJS v(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "1.8.0",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2020-7676",
+     "CVE-2019-14863"
+    ],
+    "summary": "XSS via sanitizer bypasses / expression sandbox escapes"
+   },
+   {
+    "below": "2.0.0",
+    "severity": "Low",
+    "ids": [
+     "CVE-2022-25869",
+     "EOL"
+    ],
+    "summary": "AngularJS reached end-of-life in Jan 2022 and receives no security fixes"
+   }
+  ]
+ },
+ "bootstrap": {
+  "name": "Bootstrap",
+  "url": [
+   "bootstrap[.-](\\d+\\.\\d+\\.\\d+)(?:\\.bundle)?(?:\\.min)?\\.js",
+   "/bootstrap/(\\d+\\.\\d+\\.\\d+)/",
+   "bootstrap@(\\d+\\.\\d+\\.\\d+)",
+   "/twitter-bootstrap/(\\d+\\.\\d+\\.\\d+)/"
+  ],
+  "banner": [
+   "Bootstrap v(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "3.4.1",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2018-14040",
+     "CVE-2018-14042",
+     "CVE-2019-8331"
+    ],
+    "summary": "XSS via data-* attributes (tooltip/popover/collapse)"
+   },
+   {
+    "atOrAbove": "4.0.0",
+    "below": "4.3.1",
+    "severity": "Medium",
+    "ids": [
+     "CVE-2019-8331"
+    ],
+    "summary": "XSS in tooltip/popover data-template"
+   }
+  ]
+ },
+ "lodash": {
+  "name": "lodash",
+  "url": [
+   "lodash[.-](\\d+\\.\\d+\\.\\d+)(?:\\.min)?\\.js",
+   "/lodash\\.js/(\\d+\\.\\d+\\.\\d+)/",
+   "lodash@(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "banner": [
+   "lodash(?:\\.com)?.*?VERSION\\s*=\\s*['\\\"](\\d+\\.\\d+\\.\\d+)",
+   "@license\\s+Lodash\\s+(?:lodash\\.com/license\\s+\\|\\s+)?.*?(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "4.17.19",
+    "severity": "High",
+    "ids": [
+     "CVE-2020-8203"
+    ],
+    "summary": "Prototype pollution in zipObjectDeep"
+   },
+   {
+    "below": "4.17.21",
+    "severity": "High",
+    "ids": [
+     "CVE-2021-23337"
+    ],
+    "summary": "Command injection via _.template"
+   }
+  ]
+ },
+ "moment": {
+  "name": "Moment.js",
+  "url": [
+   "moment[.-](\\d+\\.\\d+\\.\\d+)(?:\\.min)?\\.js",
+   "/moment\\.js/(\\d+\\.\\d+\\.\\d+)/",
+   "moment@(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "banner": [
+   "//! version : (\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "2.29.4",
+    "severity": "Low",
+    "ids": [
+     "CVE-2022-31129"
+    ],
+    "summary": "ReDoS when parsing user-supplied date strings"
+   }
+  ]
+ },
+ "handlebars": {
+  "name": "Handlebars",
+  "url": [
+   "handlebars[.-](\\d+\\.\\d+\\.\\d+)(?:\\.runtime)?(?:\\.min)?\\.js",
+   "/handlebars\\.js/(\\d+\\.\\d+\\.\\d+)/",
+   "handlebars@(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "banner": [
+   "Handlebars\\.js v?(\\d+\\.\\d+\\.\\d+)",
+   "handlebars v(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "4.7.7",
+    "severity": "High",
+    "ids": [
+     "CVE-2021-23369",
+     "CVE-2021-23383"
+    ],
+    "summary": "Remote code execution / prototype pollution when compiling untrusted templates"
+   }
+  ]
+ },
+ "vue": {
+  "name": "Vue.js",
+  "url": [
+   "vue[.-](\\d+\\.\\d+\\.\\d+)(?:\\.runtime)?(?:\\.min)?\\.js",
+   "/vue/(\\d+\\.\\d+\\.\\d+)/",
+   "vue@(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "banner": [
+   "Vue\\.js v(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "3.0.0",
+    "severity": "Low",
+    "ids": [
+     "EOL"
+    ],
+    "summary": "Vue 2 reached end-of-life on 31 Dec 2023 and no longer receives security fixes"
+   }
+  ]
+ },
+ "dompurify": {
+  "name": "DOMPurify",
+  "url": [
+   "purify[.-](\\d+\\.\\d+\\.\\d+)(?:\\.min)?\\.js",
+   "/dompurify/(\\d+\\.\\d+\\.\\d+)/",
+   "dompurify@(\\d+\\.\\d+\\.\\d+)"
+  ],
+  "banner": [
+   "DOMPurify (\\d+\\.\\d+\\.\\d+)"
+  ],
+  "vulns": [
+   {
+    "below": "2.5.4",
+    "severity": "High",
+    "ids": [
+     "CVE-2024-45801"
+    ],
+    "summary": "Sanitizer bypass via nesting-depth / prototype pollution"
+   },
+   {
+    "atOrAbove": "3.0.0",
+    "below": "3.1.3",
+    "severity": "High",
+    "ids": [
+     "CVE-2024-45801"
+    ],
+    "summary": "Sanitizer bypass via nesting-depth / prototype pollution"
+   }
+  ]
+ }
+}

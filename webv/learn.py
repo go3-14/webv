@@ -33,6 +33,9 @@ _TOPIC_ALIASES = {
     "methods": "Risky HTTP Methods",
     "http-methods": "Risky HTTP Methods",
     "security-txt": "Missing security.txt",
+    "js": "Vulnerable JavaScript Library",
+    "js-libraries": "Vulnerable JavaScript Library",
+    "libraries": "Vulnerable JavaScript Library",
 }
 
 QUICKSTART = """

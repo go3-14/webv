@@ -133,3 +133,46 @@ def test_password_form_over_http_and_get():
     assert keys == {"cleartext", "get-method"}
     good = '<form method="post" action="/login"><input type="password" name="p"></form>'
     assert check_password_forms(make_response(body=good)) == []
+
+
+def _ctx(client=None):
+    from webv.checks import ScanContext
+    return ScanContext(client=client, config=None)
+
+
+def test_js_library_version_from_url_and_ranges():
+    from webv.checks.js_libraries import identify_from_url, vulnerabilities_for
+    assert identify_from_url("https://code.jquery.com/jquery-3.4.1.min.js") == ("jquery", "3.4.1")
+    assert identify_from_url("https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.15/lodash.min.js") == \
+        ("lodash", "4.17.15")
+    assert identify_from_url("https://cdn.jsdelivr.net/npm/bootstrap@4.1.0/dist/js/bootstrap.min.js") == \
+        ("bootstrap", "4.1.0")
+    assert vulnerabilities_for("jquery", "3.5.1") == []
+    assert {v["ids"][0] for v in vulnerabilities_for("jquery", "3.4.1")} == {"CVE-2020-11022"}
+    assert vulnerabilities_for("bootstrap", "3.4.1") == []
+    assert len(vulnerabilities_for("bootstrap", "4.1.0")) == 1
+
+
+def test_js_library_check_reports_once_per_script():
+    from webv.checks.js_libraries import check_js_libraries
+    ctx = _ctx()
+    body = '<script src="https://code.jquery.com/jquery-1.12.4.min.js"></script><script src="/app.js"></script>'
+    (f,) = check_js_libraries(ctx, make_response(body=body))
+    assert f.key == "jquery@1.12.4" and f.severity == "Medium" and "CVE-2019-11358" in f.detail
+    assert check_js_libraries(ctx, make_response(body=body, url="https://app.test/other")) == []
+
+
+def test_js_library_banner_detection(make_server):
+    from webv.checks.js_libraries import check_js_libraries
+    from webv.http_client import WebvClient
+
+    def js(h):
+        h.send_response(200)
+        h.send_header("Content-Type", "application/javascript")
+        h.end_headers()
+        h.wfile.write(b"/*! lodash.com/license | Underscore.js */ ;(function(){var VERSION = '4.17.15';")
+
+    base = make_server({"/static/vendor.js": js})
+    body = f'<script src="{base}/static/vendor.js"></script>'
+    (f,) = check_js_libraries(_ctx(WebvClient()), make_response(body=body, url=base + "/"))
+    assert f.key == "lodash@4.17.15" and f.severity == "High"

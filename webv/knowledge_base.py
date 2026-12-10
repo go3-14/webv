@@ -243,6 +243,14 @@ VULN_INFO = {
         "owasp_category": "A09:2021 — Security Logging and Monitoring Failures",
         "practice_target": "securitytxt.org — generator and explanation of every field",
     },
+    "Vulnerable JavaScript Library": {
+        "description": "The page loads a version of a JavaScript library with publicly known vulnerabilities, or one that is end-of-life.",
+        "risk": "Attackers don't need to find a bug in your code: published exploits for the library (XSS through jQuery's .html(), prototype pollution in lodash, template RCE in Handlebars, ...) work against every site that ships the vulnerable version.",
+        "fix": "Upgrade the library to a fixed version (or a maintained successor for EOL frameworks), and track front-end dependencies with npm audit / Dependabot so this doesn't recur.",
+        "how_detected": "Library versions were read from <script src> URLs (file names, CDN paths, name@version) and, for a limited number of scripts, from the license banner at the top of the file, then compared with a bundled list of vulnerable version ranges.",
+        "owasp_category": "A06:2021 — Vulnerable and Outdated Components",
+        "practice_target": "retire.js — https://retirejs.github.io/retire.js/ (the project whose approach this check follows)",
+    },
 }
 
 

@@ -28,6 +28,8 @@ class ScanContext:
     client: object            # WebvClient
     config: object            # ScanConfig
     payloads: dict = field(default_factory=dict)
+    # Scratch space shared by every check during one scan (memoisation).
+    cache: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -59,6 +61,7 @@ def _registry() -> list[CheckSpec]:
     from .https_redirect import check_https_redirect
     from .idor import check_idor_point
     from .info_disclosure import check_info_disclosure
+    from .js_libraries import check_js_libraries
     from .mixed_content import check_mixed_content
     from .password_forms import check_password_forms
     from .redirect import check_open_redirect, check_open_redirect_point
@@ -91,6 +94,8 @@ def _registry() -> list[CheckSpec]:
                   "POST forms without an anti-CSRF token", topic="Missing CSRF Token"),
         CheckSpec("password_forms", "response", lambda ctx, res: check_password_forms(res),
                   "Password forms over HTTP or submitted via GET", topic="Insecure Password Form"),
+        CheckSpec("js_libraries", "response", check_js_libraries,
+                  "Known-vulnerable / end-of-life JavaScript libraries", topic="Vulnerable JavaScript Library"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),
