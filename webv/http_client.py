@@ -9,6 +9,7 @@ reason about for a learner-facing codebase, and plenty fast for scan traffic.
 import logging
 import threading
 import time
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 
@@ -37,6 +38,7 @@ class Transcript:
 
 
 RETRY_STATUSES = {429, 503}
+MAX_RELOGINS = 3
 BACKOFF_BASE = 0.5
 MAX_RETRY_AFTER = 30.0
 
@@ -93,6 +95,8 @@ class WebvClient:
         self.stats = {"requests": 0, "errors": 0, "throttled": 0}
         self.authenticated = False
         self.auth: AuthConfig | None = None
+        self._relogins = 0
+        self._login_lock = threading.Lock()
         if auth:
             self._apply_auth(auth)
 
@@ -112,10 +116,48 @@ class WebvClient:
         if auth.is_form_login:
             self.login()
 
+    def _login_form_hidden_fields(self, auth: AuthConfig) -> dict:
+        """GET the login page and return the default values of the login form's
+        other fields (hidden CSRF token, 'remember me', ...)."""
+        from bs4 import BeautifulSoup  # local import: only needed for form logins
+
+        from .crawler import _parse_forms
+
+        page_url = auth.login_page_url or auth.login_url
+        try:
+            res = self.client.get(page_url, follow_redirects=True)
+        except httpx.RequestError:
+            return {}
+        if "html" not in res.headers.get("content-type", "").lower():
+            return {}
+        forms = _parse_forms(BeautifulSoup(res.text, "html.parser"), str(res.url))
+        login_path = urlsplit(auth.login_url).path
+        form = next((f for f in forms if auth.password_field in f.fields), None) or \
+            next((f for f in forms if urlsplit(f.action).path == login_path), None)
+        if form is None:
+            return {}
+        return {k: v for k, v in form.fields.items() if k not in (auth.username_field, auth.password_field)}
+
+    def _looks_logged_out(self, res: httpx.Response) -> bool:
+        auth = self.auth
+        if not (auth and auth.is_form_login and self.authenticated):
+            return False
+        if res.status_code == 401:
+            return True
+        login_paths = {urlsplit(u).path for u in (auth.login_url, auth.login_page_url) if u}
+        if res.is_redirect and urlsplit(urljoin(str(res.url), res.headers.get("Location", ""))).path in login_paths:
+            return True
+        if res.history and urlsplit(str(res.url)).path in login_paths:
+            return True
+        return bool(auth.logged_out_indicator and auth.logged_out_indicator in res.text)
+
     def login(self) -> bool:
         """Run the configured login flow. Returns True on success."""
         auth = self.auth
-        payload = {auth.username_field: auth.username, auth.password_field: auth.password}
+        payload = {}
+        if auth.login_format == "form":
+            payload.update(self._login_form_hidden_fields(auth))
+        payload.update({auth.username_field: auth.username, auth.password_field: auth.password})
         payload.update(auth.extra_fields)
         body = {"json": payload} if auth.login_format == "json" else {"data": payload}
         try:
@@ -166,7 +208,10 @@ class WebvClient:
         """Send one request. Network errors and 429/503 responses are retried
         (up to self.retries, with backoff / Retry-After). Returns
         (response, transcript) or (None, None) if the request ultimately failed."""
-        for attempt in range(self.retries + 1):
+        relogged = False
+        for attempt in range(self.retries + 2):  # +1 leaves room for one re-login retry
+            if attempt > self.retries and not relogged:
+                break
             self._throttle()
             try:
                 req = self.client.build_request(method, url, **kwargs)
@@ -181,6 +226,14 @@ class WebvClient:
                 return None, None
             with self._lock:
                 self.stats["requests"] += 1
+            if self._looks_logged_out(res) and self._relogins < MAX_RELOGINS and not relogged:
+                with self._login_lock:
+                    self._relogins += 1
+                    logging.info("Session looks expired (%s %s -> %d) — logging in again.", method, url,
+                                 res.status_code)
+                    self.login()
+                relogged = True
+                continue
             if res.status_code in RETRY_STATUSES and attempt < self.retries:
                 wait = self._retry_wait(res, attempt)
                 logging.info("HTTP %d from %s — backing off %.1fs.", res.status_code, url, wait)

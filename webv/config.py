@@ -23,6 +23,9 @@ class AuthConfig:
       - token_path:    dotted path to a token in a JSON login response
                        (e.g. "authentication.token"); it is then sent as
                        token_header: token_prefix + token
+      - login_page_url: page with the login form, fetched first so hidden
+                       fields (CSRF tokens) are submitted too
+      - logged_out_indicator: text meaning "session expired" -> re-login
     """
     cookie: str | None = None
     bearer: str | None = None
@@ -41,6 +44,12 @@ class AuthConfig:
     token_path: str | None = None
     token_header: str = "Authorization"
     token_prefix: str = "Bearer "
+    # Page holding the login form (default: login_url). For form logins webv
+    # GETs it first and submits its hidden fields too (CSRF tokens).
+    login_page_url: str | None = None
+    # Text in a response that means the session has expired (in addition to
+    # HTTP 401 and redirects to the login page); triggers a re-login.
+    logged_out_indicator: str | None = None
 
     @property
     def is_form_login(self) -> bool:
