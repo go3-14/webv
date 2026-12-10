@@ -88,6 +88,7 @@ class ScanConfig:
     checks: set | None = None  # None == run every default check for the mode
     skip_checks: set | None = None
     enable_idor: bool = False
+    enable_bruteforce: bool = False               # opt-in login rate-limit test (sends failed logins)
     use_playwright: bool = False
     auth: AuthConfig | None = None
     i_have_permission: bool = False

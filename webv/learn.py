@@ -54,6 +54,8 @@ _TOPIC_ALIASES = {
     "persistent-xss": "Stored XSS",
     "dom-xss": "DOM XSS",
     "graphql": "GraphQL Introspection Enabled",
+    "bruteforce": "No Login Rate Limiting",
+    "rate-limit": "No Login Rate Limiting",
 }
 
 QUICKSTART = """

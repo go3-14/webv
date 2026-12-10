@@ -334,6 +334,14 @@ VULN_INFO = {
         "owasp_category": "A05:2021 — Security Misconfiguration",
         "practice_target": "webv lab (the GraphQL challenge); PortSwigger Web Security Academy — GraphQL API vulnerabilities (free): https://portswigger.net/web-security/graphql",
     },
+    "No Login Rate Limiting": {
+        "description": "The login form accepts an unlimited number of wrong passwords, at full speed, with no CAPTCHA, delay or lockout.",
+        "risk": "Attackers can try leaked password lists (credential stuffing) or guess common passwords against real accounts as fast as your server responds — thousands per minute.",
+        "fix": "Limit failed logins per account and per IP (e.g. exponential back-off or temporary lockout after 5-10 failures), add a CAPTCHA after repeated failures, alert on spikes, and offer MFA. Rate-limit at the edge (WAF / reverse proxy) as well as in the app.",
+        "how_detected": "With --enable-bruteforce-check, webv sent about a dozen logins with a wrong password for the --auth test account (fetching fresh CSRF tokens each time) and looked for any throttling signal: HTTP 429/423/403, CAPTCHA or 'too many attempts' text, a lockout message, or responses slowing down sharply.",
+        "owasp_category": "A07:2021 — Identification and Authentication Failures",
+        "practice_target": "PortSwigger Web Security Academy — authentication labs (free): https://portswigger.net/web-security/authentication",
+    },
 }
 
 

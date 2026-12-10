@@ -132,6 +132,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--explain", action="store_true", help="Print a short explanation before each check runs")
     scan_p.add_argument("--auth", help="Path to an auth.json for authenticated scanning")
     scan_p.add_argument("--enable-idor", action="store_true", help="Also run the (conservative, auth-required) IDOR heuristic")
+    scan_p.add_argument("--enable-bruteforce-check", dest="enable_bruteforce", action="store_true",
+                        help="Also test the login for brute-force protection by sending ~12 wrong passwords for "
+                             "the --auth account (may lock that account; runs last)")
     scan_p.add_argument("--concurrency", type=int, default=5)
     rate_g = scan_p.add_mutually_exclusive_group()
     rate_g.add_argument("--rate", type=float, metavar="N", help="Max requests per second (politeness)")
@@ -282,6 +285,7 @@ def main(argv=None) -> int:
             url=args.target, mode=mode, verbose=args.verbose, explain=args.explain,
             concurrency=args.concurrency, delay=(1.0 / args.rate) if args.rate else args.delay, max_depth=args.max_depth,
             max_pages=args.max_pages, enable_idor=args.enable_idor, auth=auth,
+            enable_bruteforce=args.enable_bruteforce,
             i_have_permission=args.i_have_permission,
             checks=_csv_set(args.checks), skip_checks=_csv_set(args.skip_checks),
             output=args.output,

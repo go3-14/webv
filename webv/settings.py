@@ -32,6 +32,7 @@ SCAN_KEYS: dict[str, tuple[str, tuple[type, ...]]] = {
     "skip_checks": ("skip_checks", (str, list)),
     "auth": ("auth", (str,)),
     "enable_idor": ("enable_idor", (bool,)),
+    "enable_bruteforce_check": ("enable_bruteforce", (bool,)),
     "concurrency": ("concurrency", (int,)),
     "delay": ("delay", (int, float)),
     "max_depth": ("max_depth", (int,)),

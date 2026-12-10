@@ -75,7 +75,8 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
     (marked interrupted) with everything found up to that point."""
     logging.info("Starting scan: %s (mode=%s)", config.url, config.mode)
 
-    extra = {"idor"} if config.enable_idor else set()
+    extra = ({"idor"} if config.enable_idor else set()) | \
+        ({"login_rate_limit"} if config.enable_bruteforce else set())
     checks = select_checks(config.mode, only=config.checks, skip=config.skip_checks, extra=extra)
     logging.debug("Selected checks: %s", ", ".join(c.name for c in checks))
 

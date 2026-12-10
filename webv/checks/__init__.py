@@ -78,6 +78,7 @@ def _registry() -> list[CheckSpec]:
     from .mixed_content import check_mixed_content
     from .password_forms import check_password_forms
     from .path_traversal import check_path_traversal_point
+    from .rate_limit import check_login_rate_limit
     from .redirect import check_open_redirect, check_open_redirect_point
     from .secrets import check_secrets
     from .security_txt import check_security_txt
@@ -174,6 +175,10 @@ def _registry() -> list[CheckSpec]:
         CheckSpec("dom_xss", "after", check_dom_xss,
                   "DOM XSS: payloads in query/#fragment executed in headless Chromium (needs --js)",
                   modes=frozenset({"normal", "deep"}), topic="DOM XSS"),
+        # Last on purpose: it sends wrong passwords and may lock the test account.
+        CheckSpec("login_rate_limit", "after", check_login_rate_limit,
+                  "Login brute-force protection (needs --auth login + --enable-bruteforce-check)",
+                  default_on=False, topic="No Login Rate Limiting"),
     ]
 
 
