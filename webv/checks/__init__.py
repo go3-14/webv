@@ -73,6 +73,7 @@ def _registry() -> list[CheckSpec]:
     from .password_forms import check_password_forms
     from .path_traversal import check_path_traversal_point
     from .redirect import check_open_redirect, check_open_redirect_point
+    from .secrets import check_secrets
     from .security_txt import check_security_txt
     from .sqli import check_sql_point
     from .sri import check_sri
@@ -105,6 +106,8 @@ def _registry() -> list[CheckSpec]:
                   "Password forms over HTTP or submitted via GET", topic="Insecure Password Form"),
         CheckSpec("js_libraries", "response", check_js_libraries,
                   "Known-vulnerable / end-of-life JavaScript libraries", topic="Vulnerable JavaScript Library"),
+        CheckSpec("secrets", "response", check_secrets,
+                  "API keys, tokens and private keys in pages and same-origin JS", topic="Exposed Secret"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),

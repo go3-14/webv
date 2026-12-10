@@ -286,6 +286,14 @@ VULN_INFO = {
         "owasp_category": "A05:2021 — Security Misconfiguration",
         "practice_target": "PortSwigger Web Security Academy — HTTP Host header attacks — https://portswigger.net/web-security/host-header",
     },
+    "Exposed Secret": {
+        "description": "A credential (API key, token, private key) is embedded in a page or JavaScript file that anyone can download.",
+        "risk": "Front-end code is public. A leaked secret key lets anyone act as your application: charge cards, read data, send email or run up cloud bills. Bots scan the web for these formats within minutes of publication.",
+        "fix": "Revoke and rotate the credential first (removing it from the code is not enough — it may already be copied). Then keep secrets on the server: call the provider from your backend, and only ship public, restricted keys to the browser.",
+        "how_detected": "The HTML of every crawled page and every same-origin script it loads was searched for provider-specific credential formats (e.g. sk_live_…, AKIA…, ghp_…, -----BEGIN PRIVATE KEY-----). Values are masked in this report.",
+        "owasp_category": "A02:2021 — Cryptographic Failures",
+        "practice_target": "webv lab (the 'secret in JavaScript' challenge); GitHub's secret scanning docs explain each token format.",
+    },
 }
 
 

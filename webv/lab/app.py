@@ -78,6 +78,8 @@ CHALLENGES: list[Challenge] = [
               "No X-Frame-Options or frame-ancestors: another site can load this one in an invisible iframe."),
     Challenge("info-disclosure", "Version banner", "info-disclosure", "/", "Information Disclosure", None,
               "The X-Powered-By header tells attackers exactly which software version to look up."),
+    Challenge("secret-in-js", "Secret key in the JavaScript bundle", "secrets", "/static/app.js", "Exposed Secret",
+              None, "Open /static/app.js — a payment provider's *secret* key ships to every visitor's browser."),
     Challenge("headers", "Missing security headers", "headers", "/", "Missing Header", None,
               "No Content-Security-Policy, X-Content-Type-Options or Referrer-Policy on any page."),
 ]
@@ -93,13 +95,20 @@ _FILES_DIR = "/srv/lab/files"
 _SLEEP_RE = re.compile(r"(?:^|[;|&`$(\n'\"]+)\s*sleep\s+(\d+)")
 _TEMPLATE_RE = re.compile(r"(\{\{|\$\{|<%=|#\{|@\()\s*(\d+)\s*\*\s*(\d+)\s*(\}\}|\}|%>|\))")
 
+# A fake Stripe-format secret, assembled at runtime so the repository itself
+# never contains a string that looks like a live key.
+_FAKE_STRIPE_KEY = "sk" + "_live_" + "51LabOnlyNotARealKey0webvPractice"
+_APP_JS = ("// shop front-end\nconst config = {\n  apiBase: '/api',\n"
+           f"  stripeKey: '{_FAKE_STRIPE_KEY}',  // oops: the secret key, not the publishable one\n}};\n")
+
 _ENV_FILE = ("APP_ENV=production\nAPP_KEY=base64:bGFiLW9ubHktbm90LWEtcmVhbC1rZXk=\n"
              "DB_PASSWORD=hunter2-lab-only\nSTRIPE_SECRET=lab-placeholder-not-a-real-key\n")
 
 
 def _page(title: str, body: str) -> str:
     return (f"<!doctype html><html><head><title>{title} — webv lab</title>"
-            '<script src="/static/jquery-1.12.4.min.js"></script></head><body>'
+            '<script src="/static/jquery-1.12.4.min.js"></script><script src="/static/app.js"></script>'
+            "</head><body>"
             f'<nav><a href="/">Home</a> · <a href="/challenges">Challenges</a></nav><h1>{title}</h1>{body}'
             "</body></html>")
 
@@ -242,6 +251,9 @@ class LabHandler(http.server.BaseHTTPRequestHandler):
     def env(self, p):
         self._send(_ENV_FILE, ctype="text/plain")
 
+    def app_js(self, p):
+        self._send(_APP_JS, ctype="application/javascript")
+
     def jquery(self, p):
         self._send("/*! jQuery v1.12.4 | (c) jQuery Foundation | jquery.org/license */\n", ctype="application/javascript")
 
@@ -264,6 +276,7 @@ ROUTES = {
     "/login": LabHandler.login,
     "/.env": LabHandler.env,
     "/static/jquery-1.12.4.min.js": LabHandler.jquery,
+    "/static/app.js": LabHandler.app_js,
 }
 
 

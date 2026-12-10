@@ -45,6 +45,8 @@ _TOPIC_ALIASES = {
     "command-injection": "OS Command Injection",
     "rce": "OS Command Injection",
     "host-header": "Host Header Injection",
+    "secrets": "Exposed Secret",
+    "api-keys": "Exposed Secret",
 }
 
 QUICKSTART = """
