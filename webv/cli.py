@@ -211,6 +211,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser.scan_parser = scan_p  # main() layers webv.toml defaults onto it
 
+    lab_p = sub.add_parser("lab", help="Run a deliberately vulnerable practice app on 127.0.0.1")
+    lab_p.add_argument("--port", type=int, default=8088, help="Port to listen on (default: 8088)")
+    lab_p.add_argument("--list", action="store_true", help="Only list the challenges")
+
     doc_p = sub.add_parser("doctor", help="Check your setup (tools, config, auth) and optionally a target")
     doc_p.add_argument("target", nargs="?", help="Also check this URL is reachable (and the login works)")
     doc_p.add_argument("--auth", help="auth.json to validate (default: ./auth.json if present)")
@@ -362,6 +366,19 @@ def main(argv=None) -> int:
     elif args.command == "quickstart":
         print_quickstart()
         return 0
+
+    elif args.command == "lab":
+        from .lab import CHALLENGES, serve_lab
+        if args.list:
+            for c in CHALLENGES:
+                print(f"{c.id:<16} {c.title:<45} learn: {c.topic}" + ("  [--deep]" if c.deep_only else ""))
+            return EXIT_OK
+        try:
+            serve_lab(args.port)
+        except OSError as e:
+            logging.error("Could not start the lab on port %d: %s (try --port)", args.port, e)
+            return EXIT_ERROR
+        return EXIT_OK
 
     elif args.command == "doctor":
         logging.basicConfig(level=logging.CRITICAL)  # doctor prints its own results
