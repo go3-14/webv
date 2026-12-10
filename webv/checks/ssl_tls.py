@@ -1,14 +1,21 @@
-"""SSL/TLS checks — ported from v1 unchanged (raw socket + ssl module)."""
+"""HTTPS usage and certificate checks (stdlib ssl only)."""
 
 import logging
 import socket
 import ssl
-from datetime import datetime
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 from ..findings import Finding
 
-WEAK_CIPHERS = ["RC4", "DES", "3DES", "NULL", "EXPORT", "ANON"]
+
+def _connect(hostname: str, port: int, context: ssl.SSLContext, timeout: float = 10.0) -> ssl.SSLSocket:
+    raw = socket.create_connection((hostname, port), timeout=timeout)
+    try:
+        return context.wrap_socket(raw, server_hostname=hostname)
+    except Exception:
+        raw.close()
+        raise
 
 
 def check_ssl(url: str) -> list:
@@ -28,27 +35,12 @@ def check_ssl(url: str) -> list:
         ))
         return findings
 
+    port = parsed.port or 443
     try:
-        ctx = ssl.create_default_context()
-        with ctx.wrap_socket(socket.socket(), server_hostname=hostname) as s:
-            s.settimeout(10)
-            s.connect((hostname, 443))
+        with _connect(hostname, port, ssl.create_default_context()) as s:
             cert = s.getpeercert()
-            cipher = s.cipher()
-
-            if any(w in cipher[0] for w in WEAK_CIPHERS):
-                findings.append(Finding(
-                    type="Weak TLS Cipher",
-                    url=url,
-                    site_wide=True,
-                    cwe=327,
-                    detail=f"Negotiated weak cipher suite: {cipher[0]}",
-                    severity="High",
-                    confidence="High",
-                ))
-
-            expiry = datetime.strptime(cert["notAfter"], "%b %d %H:%M:%S %Y %Z")
-            days_left = (expiry - datetime.utcnow()).days
+            expiry = datetime.fromtimestamp(ssl.cert_time_to_seconds(cert["notAfter"]), tz=timezone.utc)
+            days_left = (expiry - datetime.now(timezone.utc)).days
             if days_left < 30:
                 sev = "High" if days_left < 7 else "Medium"
                 findings.append(Finding(
@@ -61,13 +53,14 @@ def check_ssl(url: str) -> list:
                     confidence="High",
                 ))
 
-    except ssl.SSLCertVerificationError:
+    except ssl.SSLCertVerificationError as e:
+        reason = getattr(e, "verify_message", "") or str(e)
         findings.append(Finding(
             type="Invalid SSL Certificate",
             url=url,
             site_wide=True,
             cwe=295,
-            detail="Certificate verification failed — may be self-signed or untrusted CA.",
+            detail=f"Certificate verification failed: {reason} (self-signed, expired, wrong hostname or untrusted CA).",
             severity="High",
             confidence="High",
         ))
@@ -77,11 +70,11 @@ def check_ssl(url: str) -> list:
             url=url,
             site_wide=True,
             cwe=295,
-            detail=f"SSL handshake error: {e}",
+            detail=f"TLS handshake error: {e}",
             severity="Medium",
             confidence="Medium",
         ))
-    except (TimeoutError, OSError) as e:
-        logging.debug("SSL check connection failed for %s: %s", hostname, e)
+    except OSError as e:
+        logging.debug("SSL check connection failed for %s:%s: %s", hostname, port, e)
 
     return findings
