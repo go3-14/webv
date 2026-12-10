@@ -91,7 +91,36 @@ def print_quickstart():
     print(QUICKSTART)
 
 
-def print_topic(topic: str):
+def lab_challenges_for(topic: str) -> list:
+    """Lab challenges that teach the same vulnerability class as `topic`."""
+    from .lab import CHALLENGES
+
+    key = _TOPIC_ALIASES.get(topic.lower(), topic)
+    return [c for c in CHALLENGES if _TOPIC_ALIASES.get(c.topic, c.topic) == key]
+
+
+def print_try(topic: str, lab_url: str = "http://127.0.0.1:8088") -> bool:
+    """Hands-on steps against `webv lab` for this topic. Returns False if the lab has no challenge for it."""
+    challenges = lab_challenges_for(topic)
+    if not challenges:
+        print("The practice lab has no challenge for this topic yet — use the 'Practice here' link above.\n")
+        return False
+    base = lab_url.rstrip("/")
+    print("Try it yourself in the practice lab")
+    print("-----------------------------------")
+    print("1. In another terminal start the lab:   webv lab")
+    for c in challenges:
+        print(f"2. Open {base}{c.path}")
+        print(f"   {c.try_it}")
+        if c.fixed:
+            print(f"3. Compare with the fixed version: {base}{c.fixed} — the same input is harmless there.")
+    deep = " --deep" if any(c.deep_only for c in challenges) else ""
+    print(f"4. Let webv find it:   webv scan {base}/{deep} --i-have-permission")
+    print("   Open the report and use the 'Reproduce it yourself (curl)' command on the finding.\n")
+    return True
+
+
+def print_topic(topic: str, try_it: bool = False):
     key = _TOPIC_ALIASES.get(topic.lower(), topic)
     info = VULN_INFO.get(key)
     if not info:
@@ -106,3 +135,5 @@ def print_topic(topic: str):
     print(f"How webv finds it: {info['how_detected']}")
     print(f"How to fix it: {info['fix']}")
     print(f"Practice here: {info['practice_target']}\n")
+    if try_it:
+        print_try(topic)

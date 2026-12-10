@@ -194,6 +194,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     learn_p = sub.add_parser("learn", help="Print a short lesson about a vuln class")
     learn_p.add_argument("topic")
+    learn_p.add_argument("--try", dest="try_it", action="store_true",
+                         help="Also show hands-on steps against the local practice lab (webv lab)")
 
     sub.add_parser("checks", help="List every available check")
 
@@ -336,7 +338,7 @@ def main(argv=None) -> int:
         return 0
 
     elif args.command == "learn":
-        print_topic(args.topic)
+        print_topic(args.topic, try_it=args.try_it)
         return 0
 
     elif args.command == "baseline":
