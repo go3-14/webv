@@ -251,6 +251,14 @@ VULN_INFO = {
         "owasp_category": "A06:2021 — Vulnerable and Outdated Components",
         "practice_target": "retire.js — https://retirejs.github.io/retire.js/ (the project whose approach this check follows)",
     },
+    "Path Traversal": {
+        "description": "A parameter that names a file is used to read from disk without restricting the path, so ../ sequences reach files outside the intended folder.",
+        "risk": "Attackers can read source code, configuration and credential files (/etc/passwd, .env, private keys); with file inclusion it can escalate to running code on the server.",
+        "fix": "Never build file paths from user input. Map user choices to an allow-list of known files/IDs, or resolve the path and verify it stays inside the intended base directory (e.g. os.path.realpath + startswith).",
+        "how_detected": "Only parameters that look like they name a file (file=, page=, template=, or a value like report.pdf) were tested. webv sent ../ sequences (plain, filter-bypass, URL-encoded, Windows-style) pointing at /etc/passwd and win.ini and reported only if the response contained those files' real content, which wasn't present on the normal page.",
+        "owasp_category": "A01:2021 — Broken Access Control",
+        "practice_target": "PortSwigger Web Security Academy — Path traversal labs — https://portswigger.net/web-security/file-path-traversal",
+    },
 }
 
 

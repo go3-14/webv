@@ -36,6 +36,9 @@ _TOPIC_ALIASES = {
     "js": "Vulnerable JavaScript Library",
     "js-libraries": "Vulnerable JavaScript Library",
     "libraries": "Vulnerable JavaScript Library",
+    "path-traversal": "Path Traversal",
+    "lfi": "Path Traversal",
+    "traversal": "Path Traversal",
 }
 
 QUICKSTART = """

@@ -64,6 +64,7 @@ def _registry() -> list[CheckSpec]:
     from .js_libraries import check_js_libraries
     from .mixed_content import check_mixed_content
     from .password_forms import check_password_forms
+    from .path_traversal import check_path_traversal_point
     from .redirect import check_open_redirect, check_open_redirect_point
     from .security_txt import check_security_txt
     from .sqli import check_sql_point
@@ -126,6 +127,8 @@ def _registry() -> list[CheckSpec]:
                   "SQL injection (error / boolean / time-based)", topic="SQL Injection"),
         CheckSpec("redirect_params", "point", lambda ctx, p: check_open_redirect_point(ctx.client, p),
                   "Open redirect on discovered destination-like parameters", topic="Open Redirect"),
+        CheckSpec("path_traversal", "point", lambda ctx, p: check_path_traversal_point(ctx.client, p),
+                  "Path traversal / local file read on file-like parameters", topic="Path Traversal"),
         CheckSpec("ssrf", "point", lambda ctx, p: check_ssrf_point(p),
                   "Passive SSRF-prone parameter flagging", topic="Potential SSRF"),
         CheckSpec("idor", "point", lambda ctx, p: check_idor_point(ctx.client, p),
