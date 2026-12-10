@@ -90,6 +90,8 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
     client = WebvClient(auth=config.auth, delay=config.delay, timeout=config.timeout, headers=config.headers,
                         cookie=config.cookie, user_agent=config.user_agent, proxy=config.proxy,
                         verify_tls=config.verify_tls, retries=config.retries)
+    limit_client_to_scope(client, Scope.build(config.url, config.include, config.exclude,
+                                              config.scope_subdomains, config.default_excludes))
     try:
         res, _ = client.get(config.url)
         if res is None:
@@ -128,6 +130,15 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         return result
     finally:
         client.close()
+
+
+def limit_client_to_scope(client: WebvClient, scope: Scope) -> None:
+    """Session credentials go only to in-scope hosts (and never over plain
+    http when the target is https). Redirects are followed only to in-scope,
+    non-excluded URLs, so a redirect can't reach a third party or /logout."""
+    client.trusted_host = scope.host_in_scope
+    client.follow_allowed = lambda url: scope.host_in_scope(url) and not scope.excluded(url)
+    client.secure_only = scope.start_url.lower().startswith("https://")
 
 
 def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, result: ScanResult,

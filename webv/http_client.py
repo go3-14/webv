@@ -42,6 +42,7 @@ class Transcript:
 
 RETRY_STATUSES = {429, 503}
 MAX_RELOGINS = 3
+MAX_REDIRECTS = 10
 BACKOFF_BASE = 0.5
 MAX_RETRY_AFTER = 30.0
 
@@ -72,6 +73,11 @@ def _dig(res: httpx.Response, dotted: str):
     return node if isinstance(node, (str, int)) else None
 
 
+def _path_key(url: str) -> str:
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc.lower()}{parts.path or '/'}"
+
+
 def _cookie_pairs(raw: str):
     for part in raw.split(";"):
         if "=" in part:
@@ -91,8 +97,17 @@ class WebvClient:
             timeout=timeout, follow_redirects=False, proxy=proxy or None, verify=verify_tls,
             headers={"User-Agent": user_agent or DEFAULT_USER_AGENT},
         )
+        # Header names that carry credentials. They are only sent to trusted hosts.
+        self.credential_headers: set[str] = {"authorization", "cookie", "proxy-authorization"}
         for name, value in (headers or {}).items():
             self.client.headers[name] = value
+            self.credential_headers.add(name.lower())  # a -H header may be an API key
+        # The scanner sets these from its Scope. None means "same host only" for
+        # redirects and "anywhere" for credentials (standalone use, tests).
+        self.trusted_host = None     # callable(url) -> bool: may credentials go there?
+        self.follow_allowed = None   # callable(url) -> bool: may a redirect be followed there?
+        self.secure_only = False     # never send credentials over plain http (https target)
+        self._ok_paths: set[str] = set()  # paths that answered something other than 401
         for k, v in _cookie_pairs(cookie or ""):
             self.client.cookies.set(k, v)
         self.retries = retries
@@ -132,8 +147,10 @@ class WebvClient:
                 self.client.headers["Authorization"] = f"Bearer {auth.bearer}"
             for name, value in auth.headers.items():
                 self.client.headers[name] = str(value)
+                self.credential_headers.add(name.lower())
             if auth.header_name and auth.header_value:
                 self.client.headers[auth.header_name] = auth.header_value
+                self.credential_headers.add(auth.header_name.lower())
             self.authenticated = True
             logging.info("Applied static auth credential to session.")
         if auth.is_form_login:
@@ -166,7 +183,9 @@ class WebvClient:
         if not (auth and auth.is_form_login and self.authenticated):
             return False
         if res.status_code == 401:
-            return True
+            # Only a path that worked before signals an expired session; many
+            # probes (protected files, APIs) expect a 401 and must not burn re-logins.
+            return _path_key(str(res.url)) in self._ok_paths
         login_paths = {urlsplit(u).path for u in (auth.login_url, auth.login_page_url) if u}
         if res.is_redirect and urlsplit(urljoin(str(res.url), res.headers.get("Location", ""))).path in login_paths:
             return True
@@ -206,6 +225,7 @@ class WebvClient:
                 self.authenticated = False
                 return False
             self.client.headers[auth.token_header] = f"{auth.token_prefix}{token}"
+            self.credential_headers.add(auth.token_header.lower())
         self.authenticated = True
         logging.info("Login succeeded (%d cookie(s)%s).", len(self.client.cookies),
                      ", token header set" if auth.token_path else "")
@@ -237,8 +257,8 @@ class WebvClient:
                 break
             self._throttle()
             try:
-                req = self.client.build_request(method, url, **kwargs)
-                res = self.client.send(req, follow_redirects=follow_redirects)
+                req = self._build(method, url, **kwargs)
+                res = self._send_following(req, follow_redirects, kwargs)
             except httpx.RequestError as e:
                 with self._lock:
                     self.stats["errors"] += 1
@@ -249,6 +269,8 @@ class WebvClient:
                 return None, None
             with self._lock:
                 self.stats["requests"] += 1
+            if res.status_code != 401:
+                self._ok_paths.add(_path_key(str(res.url)))
             if self._looks_logged_out(res) and self._relogins < MAX_RELOGINS and not relogged:
                 with self._login_lock:
                     self._relogins += 1
@@ -267,6 +289,49 @@ class WebvClient:
             transcript = Transcript(req, res) if capture else None
             return res, transcript
         return None, None
+
+    def trusted(self, url: str) -> bool:
+        """May the session's credentials be sent to `url`?"""
+        if self.secure_only and urlsplit(url).scheme.lower() == "http":
+            return False
+        return self.trusted_host is None or self.trusted_host(url)
+
+    def _build(self, method: str, url: str, **kwargs) -> httpx.Request:
+        req = self.client.build_request(method, url, **kwargs)
+        if not self.trusted(url):
+            for name in self.credential_headers:
+                req.headers.pop(name, None)
+        return req
+
+    def _send_following(self, req: httpx.Request, follow: bool, kwargs: dict) -> httpx.Response:
+        """Send `req`, following redirects only where follow_allowed permits
+        (by default the same host:port). A redirect can't take the scan, or
+        its credentials, off target or onto a logout/delete URL."""
+        res = self.client.send(req, follow_redirects=False)
+        if not follow:
+            return res
+        history = []
+        origin = urlsplit(str(req.url)).netloc.lower()
+        method = req.method
+        extra = {k: v for k, v in kwargs.items() if k != "params"}
+        for _ in range(MAX_REDIRECTS):
+            if not res.is_redirect:
+                break
+            target = urljoin(str(res.url), res.headers.get("Location", ""))
+            if self.follow_allowed is not None:
+                allowed = self.follow_allowed(target)
+            else:
+                allowed = urlsplit(target).netloc.lower() == origin
+            if not allowed:
+                logging.debug("Not following redirect %s -> %s (out of scope)", res.url, target)
+                break
+            if res.status_code in (301, 302, 303) and method != "HEAD":
+                method = "GET"
+                extra = {k: v for k, v in extra.items() if k not in ("data", "json", "content", "files")}
+            history.append(res)
+            res = self.client.send(self._build(method, target, **extra), follow_redirects=False)
+        res.history = history
+        return res
 
     def get(self, url: str, capture: bool = False, **kwargs):
         return self.request("GET", url, capture=capture, **kwargs)

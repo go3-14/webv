@@ -184,6 +184,10 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
         res, _ = client.get(url)
         if res is None:
             continue
+        if res.is_redirect and (pages or url != start):
+            # The client didn't follow it: it leads out of scope or to an excluded URL.
+            keep_params(url, res.status_code)
+            continue
 
         final_url = normalize_url(str(res.url)) or str(res.url)
         if res.history and url != final_url:
