@@ -60,3 +60,28 @@ def test_json_report_schema():
     assert data["overall_risk"] == "High"
     first = data["findings"][0]
     assert first["type"] == "XSS" and first["fingerprint"] and first["owasp"].startswith("A03")
+
+
+def test_sarif_report_structure():
+    import json
+
+    from webv.reporters.sarif import render_sarif
+
+    r = _result([
+        Finding(type="XSS", detail="d", severity="High", confidence="High", url="http://x/s?q=1", param="q", cwe=79),
+        Finding(type="XSS", detail="d2", severity="High", confidence="High", url="http://x/t", param="n", cwe=79),
+        Finding(type="Insecure Cookie", detail="c", severity="Low", confidence="High", url="http://x/",
+                suppressed=True),
+    ])
+    sarif = json.loads(render_sarif(r))
+    assert sarif["version"] == "2.1.0"
+    run = sarif["runs"][0]
+    rules = run["tool"]["driver"]["rules"]
+    assert [rule["id"] for rule in rules] == ["webv/xss", "webv/insecure-cookie"]
+    assert "external/cwe/cwe-79" in rules[0]["properties"]["tags"]
+    assert len(run["results"]) == 3
+    xss = run["results"][0]
+    assert xss["level"] == "error" and xss["ruleIndex"] == 0
+    assert xss["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "http://x/s?q=1"
+    assert xss["partialFingerprints"]["webvFingerprint/v1"]
+    assert run["results"][2]["suppressions"][0]["kind"] == "external"
