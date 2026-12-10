@@ -32,6 +32,7 @@ _TOPIC_ALIASES = {
     "https-redirect": "No HTTP to HTTPS Redirect",
     "methods": "Risky HTTP Methods",
     "http-methods": "Risky HTTP Methods",
+    "security-txt": "Missing security.txt",
 }
 
 QUICKSTART = """

@@ -62,6 +62,7 @@ def _registry() -> list[CheckSpec]:
     from .mixed_content import check_mixed_content
     from .password_forms import check_password_forms
     from .redirect import check_open_redirect, check_open_redirect_point
+    from .security_txt import check_security_txt
     from .sqli import check_sql_point
     from .sri import check_sri
     from .ssl_tls import check_ssl, check_tls_protocols
@@ -109,6 +110,8 @@ def _registry() -> list[CheckSpec]:
                   "Plain-HTTP version redirects to HTTPS", topic="No HTTP to HTTPS Redirect"),
         CheckSpec("http_methods", "site", lambda ctx: check_http_methods(ctx.client, ctx.config.url),
                   "TRACE enabled / risky methods advertised (OPTIONS)", topic="Risky HTTP Methods"),
+        CheckSpec("security_txt", "site", lambda ctx: check_security_txt(ctx.client, ctx.config.url),
+                  "Published security.txt contact (RFC 9116)", topic="Missing security.txt"),
         # --- per injection point ---
         CheckSpec("xss", "point", lambda ctx, p: check_xss_point(ctx.client, p, ctx.payloads.get("xss", [])),
                   "Context-aware reflected XSS", topic="XSS"),

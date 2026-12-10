@@ -235,6 +235,14 @@ VULN_INFO = {
         "owasp_category": "A05:2021 — Security Misconfiguration",
         "practice_target": "OWASP WSTG — Test HTTP Methods — https://owasp.org/www-project-web-security-testing-guide/",
     },
+    "Missing security.txt": {
+        "description": "The site doesn't publish a security.txt file (RFC 9116) saying how to report security problems.",
+        "risk": "Not a vulnerability by itself, but people who find a real bug in your site have no clear, safe channel to tell you — so reports get lost, or go public instead.",
+        "fix": "Publish /.well-known/security.txt with at least a Contact: line (email or URL) and an Expires: date; securitytxt.org generates one.",
+        "how_detected": "webv requested /.well-known/security.txt (and the legacy /security.txt) and looked for a non-HTML response containing a Contact: field, and an Expires: date in the future.",
+        "owasp_category": "A09:2021 — Security Logging and Monitoring Failures",
+        "practice_target": "securitytxt.org — generator and explanation of every field",
+    },
 }
 
 

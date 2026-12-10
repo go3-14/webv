@@ -66,3 +66,21 @@ def test_http_methods_clean_server():
         ("OPTIONS", "https://a.test/"): httpx.Response(204, headers={"Allow": "GET, HEAD, OPTIONS"}),
     })
     assert check_http_methods(client, "https://a.test/") == []
+
+
+def test_security_txt_present_missing_and_expired():
+    from webv.checks.security_txt import check_security_txt
+    good = FakeClient({("GET", "https://a.test/.well-known/security.txt"): httpx.Response(
+        200, headers={"content-type": "text/plain"}, text="Contact: mailto:sec@a.test\nExpires: 2999-01-01T00:00:00Z\n")})
+    assert check_security_txt(good, "https://a.test/page") == []
+
+    (missing,) = check_security_txt(FakeClient({}), "https://a.test/")
+    assert missing.key == "missing" and missing.severity == "Info"
+
+    spa = FakeClient({("GET", "https://a.test/.well-known/security.txt"): httpx.Response(
+        200, headers={"content-type": "text/html"}, text="<html>Contact: us</html>")})
+    assert check_security_txt(spa, "https://a.test/")[0].key == "missing"
+
+    old = FakeClient({("GET", "https://a.test/.well-known/security.txt"): httpx.Response(
+        200, headers={"content-type": "text/plain"}, text="Contact: x\nExpires: 2001-01-01T00:00:00Z")})
+    assert check_security_txt(old, "https://a.test/")[0].key == "expired"
