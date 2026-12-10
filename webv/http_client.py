@@ -51,6 +51,22 @@ def parse_header(raw: str) -> tuple[str, str]:
     return name.strip(), value.strip()
 
 
+def _dig(res: httpx.Response, dotted: str):
+    """Value at a dotted path ("authentication.token") in a JSON response, or None."""
+    try:
+        node = res.json()
+    except ValueError:
+        return None
+    for part in dotted.split("."):
+        if isinstance(node, dict):
+            node = node.get(part)
+        elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+            node = node[int(part)]
+        else:
+            return None
+    return node if isinstance(node, (str, int)) else None
+
+
 def _cookie_pairs(raw: str):
     for part in raw.split(";"):
         if "=" in part:
@@ -76,40 +92,59 @@ class WebvClient:
         self.retries = retries
         self.stats = {"requests": 0, "errors": 0, "throttled": 0}
         self.authenticated = False
+        self.auth: AuthConfig | None = None
         if auth:
             self._apply_auth(auth)
 
     def _apply_auth(self, auth: AuthConfig) -> None:
+        self.auth = auth
         if auth.is_static:
-            if auth.cookie:
-                # Accepts "name=value" or a raw Cookie header value.
-                for k, v in _cookie_pairs(auth.cookie):
-                    self.client.cookies.set(k, v)
+            for k, v in _cookie_pairs(auth.cookie or ""):
+                self.client.cookies.set(k, v)
+            if auth.bearer:
+                self.client.headers["Authorization"] = f"Bearer {auth.bearer}"
+            for name, value in auth.headers.items():
+                self.client.headers[name] = str(value)
             if auth.header_name and auth.header_value:
                 self.client.headers[auth.header_name] = auth.header_value
             self.authenticated = True
             logging.info("Applied static auth credential to session.")
-        elif auth.is_form_login:
-            self._form_login(auth)
+        if auth.is_form_login:
+            self.login()
 
-    def _form_login(self, auth: AuthConfig) -> None:
+    def login(self) -> bool:
+        """Run the configured login flow. Returns True on success."""
+        auth = self.auth
         payload = {auth.username_field: auth.username, auth.password_field: auth.password}
         payload.update(auth.extra_fields)
+        body = {"json": payload} if auth.login_format == "json" else {"data": payload}
         try:
-            res = self.client.post(auth.login_url, data=payload, timeout=10.0, follow_redirects=True)
-            if auth.success_indicator and auth.success_indicator not in res.text:
-                logging.error(
-                    "Login submitted but success indicator %r not found in response — "
-                    "session may not be authenticated.",
-                    auth.success_indicator,
-                )
-                self.authenticated = False
-                return
-            self.authenticated = True
-            logging.info("Form login succeeded (%s cookies set).", len(self.client.cookies))
+            res = self.client.post(auth.login_url, timeout=self.client.timeout, follow_redirects=True, **body)
         except httpx.RequestError as e:
             logging.error("Login request failed: %s", e)
             self.authenticated = False
+            return False
+
+        if res.status_code >= 400:
+            logging.error("Login failed: %s returned HTTP %d.", auth.login_url, res.status_code)
+            self.authenticated = False
+            return False
+        if auth.success_indicator and auth.success_indicator not in res.text:
+            logging.error("Login submitted but success indicator %r not found in the response — "
+                          "session may not be authenticated.", auth.success_indicator)
+            self.authenticated = False
+            return False
+        if auth.token_path:
+            token = _dig(res, auth.token_path)
+            if not token:
+                logging.error("Login response has no token at %r.", auth.token_path)
+                self.authenticated = False
+                return False
+            self.client.headers[auth.token_header] = f"{auth.token_prefix}{token}"
+        self.authenticated = True
+        logging.info("Login succeeded (%d cookie(s)%s).", len(self.client.cookies),
+                     ", token header set" if auth.token_path else "")
+        return True
 
     def _throttle(self) -> None:
         if self.delay <= 0:

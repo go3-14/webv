@@ -1,17 +1,20 @@
 """Load an auth.json file into an AuthConfig, and a standalone login check.
 
 Example auth.json (static credential):
-    {"cookie": "session=abc123"}
+    {"cookie": "session=abc123"}      or      {"bearer": "eyJ..."}
 
-Example auth.json (form login, e.g. OWASP Juice Shop / DVWA style):
+Example auth.json (JSON API login returning a token, e.g. OWASP Juice Shop):
     {
         "login_url": "http://localhost:3000/rest/user/login",
+        "login_format": "json",
         "username_field": "email",
         "password_field": "password",
         "username": "test@example.com",
         "password": "test1234",
-        "success_indicator": "authentication"
+        "token_path": "authentication.token"
     }
+
+See config.AuthConfig for every option.
 """
 
 import json
@@ -30,7 +33,11 @@ def load_auth(path: str) -> AuthConfig:
 def login_test(path: str, url: str) -> bool:
     """Standalone `webv login-test` command: verify auth.json actually works
     before running a full scan against `url`."""
-    auth = load_auth(path)
+    try:
+        auth = load_auth(path)
+    except (OSError, ValueError) as e:
+        logging.error("Could not load auth file %s: %s", path, e)
+        return False
     client = WebvClient(auth=auth)
     try:
         if not client.authenticated:

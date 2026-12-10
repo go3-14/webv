@@ -1,21 +1,36 @@
 """Scan configuration — one place that holds every knob the CLI exposes."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 
 
 @dataclass
 class AuthConfig:
-    """How to authenticate before scanning.
+    """How to authenticate before scanning (loaded from auth.json).
 
-    Exactly one mode is normally set:
-      - cookie / header: a static credential applied to every request.
-      - login_url + a form-login block: webv POSTs once and reuses the
-        resulting session cookie for the rest of the scan.
+    Static credentials (applied to every request):
+      - cookie:        "session=abc; other=1"
+      - bearer:        a token, sent as "Authorization: Bearer <token>"
+      - headers:       {"X-Api-Key": "..."}
+      - header_name / header_value: a single header (older form of `headers`)
+
+    Login flow (webv logs in once and reuses the session):
+      - login_url, username_field, password_field, username, password
+      - login_format:  "form" (default) or "json" for API logins
+      - extra_fields:  more fields to send with the login
+      - success_indicator: text that must appear in the login response
+      - token_path:    dotted path to a token in a JSON login response
+                       (e.g. "authentication.token"); it is then sent as
+                       token_header: token_prefix + token
     """
     cookie: str | None = None
+    bearer: str | None = None
+    headers: dict = field(default_factory=dict)
     header_name: str | None = None
     header_value: str | None = None
     login_url: str | None = None
+    login_format: str = "form"
     username_field: str | None = None
     password_field: str | None = None
     username: str | None = None
@@ -23,6 +38,9 @@ class AuthConfig:
     extra_fields: dict = field(default_factory=dict)
     # Text that must appear in the response after login to call it successful.
     success_indicator: str | None = None
+    token_path: str | None = None
+    token_header: str = "Authorization"
+    token_prefix: str = "Bearer "
 
     @property
     def is_form_login(self) -> bool:
@@ -30,12 +48,22 @@ class AuthConfig:
 
     @property
     def is_static(self) -> bool:
-        return bool(self.cookie or (self.header_name and self.header_value))
+        return bool(self.cookie or self.bearer or self.headers or (self.header_name and self.header_value))
 
     @classmethod
-    def from_dict(cls, data: dict) -> "AuthConfig":
+    def from_dict(cls, data: dict) -> AuthConfig:
+        if not isinstance(data, dict):
+            raise ValueError("auth file must contain a JSON object")
+        # Keys starting with "_" (e.g. "_comment") are ignored; anything else unknown is a typo.
+        unknown = sorted(k for k in data if k not in cls.__dataclass_fields__ and not k.startswith("_"))
+        if unknown:
+            raise ValueError(f"unknown auth option(s): {', '.join(unknown)}. "
+                             f"Known: {', '.join(sorted(cls.__dataclass_fields__))}")
         known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
-        return cls(**known)
+        auth = cls(**known)
+        if auth.login_format not in ("form", "json"):
+            raise ValueError("login_format must be 'form' or 'json'")
+        return auth
 
 
 @dataclass
