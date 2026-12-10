@@ -8,6 +8,7 @@ import textwrap
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 
+from .baseline import apply_baseline
 from .checks import CheckSpec, ScanContext, select_checks
 from .config import ScanConfig
 from .crawler import crawl
@@ -49,6 +50,10 @@ def run_scan(config: ScanConfig) -> ScanResult | None:
     result = execute_scan(config)
     if result is None:
         return None
+    if config.baseline is not None:
+        suppressed, stale = apply_baseline(result, config.baseline)
+        logging.info("Baseline: %d finding(s) suppressed, %d baseline entr%s no longer seen.",
+                     suppressed, stale, "y" if stale == 1 else "ies")
     logging.info("Scan complete. %d finding(s) found.", len(result.active_findings))
     result.report_paths = write_reports(result, config.formats, config.output)
     return result

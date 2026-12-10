@@ -72,6 +72,7 @@ pre { background: #0f172a; padding: 10px; border-radius: 6px; overflow-x: auto; 
     <div class="box medium">Medium<br>{{ medium_count }}</div>
     <div class="box low">Low<br>{{ low_count }}</div>
 </div>
+{% if suppressed_count %}<p class="legend">{{ suppressed_count }} accepted finding(s) hidden by the baseline.</p>{% endif %}
 
 {% if endpoints %}
 <h2>Discovered Endpoints</h2>

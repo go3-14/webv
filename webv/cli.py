@@ -7,6 +7,13 @@ from pathlib import Path
 
 from . import __version__
 from .auth import load_auth, login_test
+from .baseline import (
+    DEFAULT_BASELINE,
+    BaselineError,
+    load_baseline,
+    write_baseline_from_findings,
+    write_baseline_from_report,
+)
 from .checks import all_checks, select_checks
 from .config import ScanConfig
 from .findings import Severity
@@ -121,6 +128,10 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--fail-on", default="none", type=str.lower,
                         choices=["none", "info", "low", "medium", "high", "critical"],
                         help="Exit with code 1 if any (non-baselined) finding is at or above this severity")
+    scan_p.add_argument("--baseline", help="Baseline file of accepted findings to suppress "
+                        f"(e.g. {DEFAULT_BASELINE})")
+    scan_p.add_argument("--write-baseline", metavar="FILE",
+                        help="Write every finding of this scan to FILE as the new baseline")
     scan_p.add_argument("--checks", help="Comma-separated allow-list of checks to run (see `webv checks`)")
     scan_p.add_argument("--skip-checks", help="Comma-separated checks to skip")
     scan_p.add_argument("--i-have-permission", action="store_true", help="Skip the interactive authorization prompt")
@@ -135,6 +146,13 @@ def build_parser() -> argparse.ArgumentParser:
     learn_p.add_argument("topic")
 
     sub.add_parser("checks", help="List every available check")
+
+    base_p = sub.add_parser("baseline", help="Manage the baseline of accepted findings")
+    base_sub = base_p.add_subparsers(dest="baseline_command", required=True)
+    create_p = base_sub.add_parser("create", help="Create a baseline from a JSON report")
+    create_p.add_argument("--from", dest="from_report", required=True, help="A report written with --format json")
+    create_p.add_argument("-o", "--output", default=DEFAULT_BASELINE, help=f"Default: {DEFAULT_BASELINE}")
+    create_p.add_argument("--reason", default="accepted", help="Why these findings are accepted")
 
     init_p = sub.add_parser("init", help=f"Write a starter {DEFAULT_CONFIG_NAME} in the current directory")
     init_p.add_argument("--force", action="store_true", help="Overwrite an existing file")
@@ -208,9 +226,21 @@ def main(argv=None) -> int:
         except ValueError as e:
             logging.error("%s", e)
             return EXIT_ERROR
+        baseline = None
+        if args.baseline:
+            try:
+                baseline = load_baseline(args.baseline)
+            except BaselineError as e:
+                logging.error("%s", e)
+                return EXIT_ERROR
+        config.baseline = baseline
+
         result = run_scan(config)
         if result is None:
             return EXIT_ERROR
+        if args.write_baseline:
+            n = write_baseline_from_findings(args.write_baseline, result.target, result.findings)
+            logging.info("Baseline written: %s (%d finding(s))", args.write_baseline, n)
         # When the report itself goes to stdout, keep stdout clean for piping.
         print_summary(result, stream=sys.stderr if args.output == "-" else sys.stdout)
         return exit_code_for(result, args.fail_on)
@@ -226,6 +256,15 @@ def main(argv=None) -> int:
     elif args.command == "learn":
         print_topic(args.topic)
         return 0
+
+    elif args.command == "baseline":
+        setup_logging()
+        try:
+            write_baseline_from_report(args.output, args.from_report, args.reason)
+        except BaselineError as e:
+            logging.error("%s", e)
+            return EXIT_ERROR
+        return EXIT_OK
 
     elif args.command == "init":
         setup_logging()

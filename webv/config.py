@@ -56,6 +56,7 @@ class ScanConfig:
     i_have_permission: bool = False
     output: str | None = None  # report file or directory
     formats: list = field(default_factory=lambda: ["html"])
+    baseline: dict | None = None  # fingerprint -> accepted entry
 
     @property
     def is_fast(self) -> bool:
