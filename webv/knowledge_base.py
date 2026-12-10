@@ -195,6 +195,14 @@ VULN_INFO = {
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "MDN — Mixed content — https://developer.mozilla.org/en-US/docs/Web/Security/Mixed_content",
     },
+    "Missing Subresource Integrity": {
+        "description": "Scripts or stylesheets are loaded from another organisation's server (a CDN) without an integrity hash.",
+        "risk": "If that CDN is compromised or serves a tampered file, the attacker's code runs on your page with full access to your users' sessions — a supply-chain attack (e.g. the 2018 British Airways / Magecart breaches).",
+        "fix": "Add integrity=\"sha384-…\" and crossorigin=\"anonymous\" to third-party <script>/<link> tags (most CDNs publish the hash), or self-host the files.",
+        "how_detected": "Every <script src> and stylesheet <link> pointing at a different domain than the page was checked for an integrity attribute.",
+        "owasp_category": "A08:2021 — Software and Data Integrity Failures",
+        "practice_target": "srihash.org — generate SRI hashes for any file; MDN Subresource Integrity guide",
+    },
 }
 
 

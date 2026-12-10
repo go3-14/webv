@@ -97,3 +97,13 @@ def test_mixed_content_ignored_on_http_pages():
     from webv.checks.mixed_content import check_mixed_content
     body = '<script src="http://cdn.test/a.js"></script>'
     assert check_mixed_content(make_response(body=body, url="http://app.test/")) == []
+
+
+def test_sri_flags_only_third_party_without_integrity():
+    from webv.checks.sri import check_sri
+    body = ('<script src="https://cdn.other.test/lib.js"></script>'
+            '<script src="https://cdn.other.test/ok.js" integrity="sha384-abc" crossorigin="anonymous"></script>'
+            '<script src="https://static.app.test/own.js"></script><script src="/rel.js"></script>'
+            '<link rel="stylesheet" href="https://fonts.other.test/f.css">')
+    (f,) = check_sri(make_response(body=body, url="https://www.app.test/"))
+    assert "lib.js" in f.detail and "f.css" in f.detail and "ok.js" not in f.detail and "own.js" not in f.detail

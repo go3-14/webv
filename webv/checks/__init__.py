@@ -59,6 +59,7 @@ def _registry() -> list[CheckSpec]:
     from .mixed_content import check_mixed_content
     from .redirect import check_open_redirect, check_open_redirect_point
     from .sqli import check_sql_point
+    from .sri import check_sri
     from .ssl_tls import check_ssl
     from .ssrf import check_ssrf_point
     from .xss import check_xss_point
@@ -79,6 +80,8 @@ def _registry() -> list[CheckSpec]:
                   "Version headers, stack traces / debug pages, internal IPs", topic="Information Disclosure"),
         CheckSpec("mixed_content", "response", lambda ctx, res: check_mixed_content(res),
                   "HTTPS pages loading resources over plain HTTP", topic="Mixed Content"),
+        CheckSpec("sri", "response", lambda ctx, res: check_sri(res),
+                  "Third-party scripts/styles without Subresource Integrity", topic="Missing Subresource Integrity"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),

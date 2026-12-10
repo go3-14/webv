@@ -23,6 +23,7 @@ _TOPIC_ALIASES = {
     "info-disclosure": "Information Disclosure",
     "disclosure": "Information Disclosure",
     "mixed-content": "Mixed Content",
+    "sri": "Missing Subresource Integrity",
 }
 
 QUICKSTART = """
