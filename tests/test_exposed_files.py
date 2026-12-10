@@ -20,6 +20,18 @@ def test_exposed_git_config_detected(make_server):
     assert "Exposed Sensitive File" in types
 
 
+def test_exposed_file_contents_are_not_copied_into_the_report(make_server):
+    def env(h):
+        h.send_response(200)
+        h.end_headers()
+        h.wfile.write(b"APP_ENV=prod\nDB_PASSWORD=hunter2\n")
+
+    base = make_server({"/.env": env})
+    found = [f for f in check_exposed_files(WebvClient(), base) if f.key == ".env"]
+    assert found and found[0].transcript
+    assert "hunter2" not in found[0].transcript["response_snippet"] and found[0].transcript["curl"]
+
+
 def test_nothing_exposed_when_everything_404s(make_server):
     def root(h):
         h.send_response(200)

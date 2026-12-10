@@ -151,6 +151,10 @@ def check_exposed_files(client: WebvClient, base_url: str, paths: list[Sensitive
             continue
         if not entry.matches(body):
             continue
+        if transcript:
+            # The file itself is the leak (.env, keys, dumps): copying it into
+            # the report would leak it again. The curl command reproduces it.
+            transcript.response_snippet = "(response body not stored: it may contain secrets)"
         findings.append(Finding(
             type="Exposed Sensitive File",
             url=url,
