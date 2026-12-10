@@ -25,6 +25,8 @@ _NUMERIC_RE = re.compile(r"^\d+$")
 def check_idor_point(client: WebvClient, point: InjectionPoint) -> list:
     """Probe a point whose *current* value is a numeric ID: swap it for the
     adjacent ID and compare the two authenticated responses."""
+    if point.method != "get":
+        return []  # re-submitting a POST form with someone else's ID could change their data
     current_value = point.original_value
     if not current_value or not _NUMERIC_RE.match(current_value):
         return []
