@@ -326,6 +326,14 @@ VULN_INFO = {
         "owasp_category": "A03:2021 — Injection",
         "practice_target": "webv lab (the DOM XSS challenge, scan with --js); PortSwigger Web Security Academy — DOM-based XSS labs (free): https://portswigger.net/web-security/cross-site-scripting/dom-based",
     },
+    "GraphQL Introspection Enabled": {
+        "description": "The GraphQL API answers introspection queries (or serves a GraphiQL/Playground IDE), publishing its complete schema.",
+        "risk": "The schema is a map of your whole API: every query, mutation, type and argument — including admin or debug operations the UI never calls. It removes the guesswork from finding authorisation bugs and injection points.",
+        "fix": "Disable introspection and the IDE in production (e.g. Apollo: introspection: false; graphene/strawberry/Hot Chocolate have equivalent switches), and still enforce authorisation on every resolver — hiding the schema is not access control.",
+        "how_detected": "webv sent a small read-only introspection query ({ __schema { types { name } } }) to common GraphQL paths (/graphql, /api/graphql, ...) and checked for a schema in the response, and looked for a GraphiQL / Playground page on the same paths.",
+        "owasp_category": "A05:2021 — Security Misconfiguration",
+        "practice_target": "webv lab (the GraphQL challenge); PortSwigger Web Security Academy — GraphQL API vulnerabilities (free): https://portswigger.net/web-security/graphql",
+    },
 }
 
 

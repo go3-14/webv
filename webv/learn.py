@@ -53,6 +53,7 @@ _TOPIC_ALIASES = {
     "stored-xss": "Stored XSS",
     "persistent-xss": "Stored XSS",
     "dom-xss": "DOM XSS",
+    "graphql": "GraphQL Introspection Enabled",
 }
 
 QUICKSTART = """

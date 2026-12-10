@@ -65,6 +65,7 @@ def _registry() -> list[CheckSpec]:
     from .csrf import check_csrf_forms
     from .dom_xss import check_dom_xss
     from .exposed_files import check_exposed_files
+    from .graphql import check_graphql
     from .headers import check_headers
     from .host_header import check_host_header
     from .hsts import check_hsts
@@ -144,6 +145,8 @@ def _registry() -> list[CheckSpec]:
                   "Host / X-Forwarded-Host header injection", topic="Host Header Injection"),
         CheckSpec("jwt_none", "site", check_jwt_none_accepted,
                   "Server accepts an unsigned (alg=none) copy of the session JWT (needs --auth)", topic="Weak JWT"),
+        CheckSpec("graphql", "site", check_graphql,
+                  "GraphQL introspection / GraphiQL exposed on common paths", topic="GraphQL Introspection Enabled"),
         # --- per injection point ---
         CheckSpec("xss", "point", lambda ctx, p: check_xss_point(ctx.client, p, ctx.payloads.get("xss", [])),
                   "Context-aware reflected XSS", topic="XSS"),

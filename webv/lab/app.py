@@ -99,6 +99,9 @@ CHALLENGES: list[Challenge] = [
     Challenge("jwt", "JWT signed with a guessable secret", "jwt", "/account", "Weak JWT", None,
               "Copy the 'auth' cookie into jwt.io: the payload is readable, there is no 'exp', and the "
               "signature verifies with the secret 'secret' — so you can sign {\"role\": \"admin\"} yourself."),
+    Challenge("graphql", "GraphQL schema open to everyone", "graphql", "/graphql", "GraphQL Introspection Enabled",
+              None, "POST {\"query\": \"{ __schema { types { name } } }\"} to /graphql — the whole API, including the "
+              "internal deleteAllUsers mutation, is listed. Opening /graphql in a browser shows a GraphiQL IDE."),
     Challenge("headers", "Missing security headers", "headers", "/", "Missing Header", None,
               "No Content-Security-Policy, X-Content-Type-Options or Referrer-Policy on any page."),
 ]
@@ -174,9 +177,12 @@ class LabHandler(http.server.BaseHTTPRequestHandler):
     def _params(self) -> tuple[str, dict]:
         parts = urlsplit(self.path)
         qs = parse_qs(parts.query, keep_blank_values=True)
+        self.raw_body = ""
         if self.command == "POST":
             length = int(self.headers.get("Content-Length") or 0)
-            qs.update(parse_qs(self.rfile.read(length).decode("utf-8", "replace"), keep_blank_values=True))
+            self.raw_body = self.rfile.read(length).decode("utf-8", "replace")
+            if "json" not in (self.headers.get("Content-Type") or ""):
+                qs.update(parse_qs(self.raw_body, keep_blank_values=True))
         return parts.path, {k: v[0] for k, v in qs.items()}
 
     def _send(self, body: str, status: int = 200, ctype: str = "text/html; charset=utf-8",
@@ -249,6 +255,22 @@ class LabHandler(http.server.BaseHTTPRequestHandler):
         self._send(_page("Welcome", '<p id="banner"></p><script>'
                          "var name = new URLSearchParams(location.search).get('name') || 'friend';"
                          f"document.getElementById('banner').{sink} = 'Welcome back, ' + name + '!';</script>"))
+
+    def graphql(self, p):
+        if self.command != "POST":
+            return self._send("<!doctype html><html><head><title>GraphiQL</title></head><body>"
+                              "<div id='graphiql'>GraphiQL — the lab's GraphQL IDE</div></body></html>")
+        try:
+            query = json.loads(self.raw_body or "{}").get("query", "")
+        except (ValueError, AttributeError):
+            query = ""
+        if "__schema" in query:
+            types = [{"name": n, "kind": "OBJECT"} for n in ("Query", "Mutation", "Product", "User", "AdminAuditLog")]
+            data = {"__schema": {"queryType": {"name": "Query"}, "mutationType": {"name": "Mutation"},
+                                 "types": types + [{"name": "__Schema", "kind": "OBJECT"}]}}
+        else:
+            data = {"products": [{"id": r[0], "name": r[1]} for r in self.db.query("select id, name from products")]}
+        self._send(json.dumps({"data": data}), ctype="application/json")
 
     def product(self, p, safe=False):
         pid = p.get("id", "1")
@@ -330,6 +352,7 @@ ROUTES = {
     "/safe/guestbook": lambda h, p: h.guestbook(p, safe=True),
     "/welcome": LabHandler.welcome,
     "/safe/welcome": lambda h, p: h.welcome(p, safe=True),
+    "/graphql": LabHandler.graphql,
     "/product": LabHandler.product,
     "/safe/product": lambda h, p: h.product(p, safe=True),
     "/download": LabHandler.download,
