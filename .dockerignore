@@ -1,0 +1,10 @@
+venv/
+.git/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+report_*
+webv-reports/
+auth.json
+tests/
