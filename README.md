@@ -16,6 +16,7 @@ a legal place to practice exploiting it.
 ## Contents
 
 - [Quick start](#quick-start)
+- [Can I trust a clean report?](#can-i-trust-a-clean-report)
 - [What it checks](#what-it-checks)
 - [Installation](#installation)
 - [Scanning](#scanning)
@@ -23,16 +24,45 @@ a legal place to practice exploiting it.
 - [APIs and single-page apps](#apis-and-single-page-apps)
 - [Reports, exit codes and CI](#reports-exit-codes-and-ci)
 - [Configuration file](#configuration-file)
-- [Learning mode](#learning-mode)
+- [Learning mode and the practice lab](#learning-mode-and-the-practice-lab)
 - [Development](#development)
 
 ## Quick start
 
 ```bash
 pip install -e .                    # from a clone; installs the `webv` command
-webv quickstart                     # guided first-scan walkthrough
+webv doctor http://localhost:3000   # check tools, config, auth and that the target answers
 webv scan http://localhost:3000     # crawl + test, writes report_<timestamp>.html
 ```
+
+New to web security? Start a local, deliberately vulnerable practice app and
+let the walkthrough guide you:
+
+```bash
+webv lab            # in one terminal: a vulnerable shop on http://127.0.0.1:8088
+webv quickstart     # in another: what to run and what to look at
+```
+
+## Can I trust a clean report?
+
+Only if webv really looked, so every scan tells you what it covered:
+
+- **Coverage**: the report lists pages crawled, forms, injection points by
+  type, whether login worked, failed or rate-limited requests, and skipped or
+  crashed checks.
+- **Blind-spot warnings**: webv warns loudly when the login failed, only one
+  page was reached, the site looks like a JavaScript app scanned without
+  `--js`, only guessed parameters were tested, or many requests failed.
+  `--strict` turns those warnings into exit code 2, so CI can't pass a scan
+  that didn't look.
+- **Reproduce it yourself**: every active finding has a `curl` command that
+  replays the request. Credentials are replaced by placeholders, so reports
+  are safe to share.
+- **Measured accuracy**: [`benchmark/`](benchmark/) scans the practice lab, a
+  clean control site, OWASP Juice Shop and DVWA, and fails on any missed bug
+  or false positive. Locally the lab scores 22/22 with no false positives,
+  and the clean site has no false positives. A weekly CI job runs the Docker
+  targets.
 
 ## What it checks
 
@@ -41,9 +71,10 @@ Run `webv checks` for the full list. Every check can be picked with
 
 | Kind | Checks |
 |------|--------|
-| **Passive** (every crawled page) | missing security headers, cookie flags, clickjacking, CSP and HSTS strength, info disclosure (versions, stack traces, debug pages), mixed content, missing SRI, CSRF-less POST forms, insecure password forms, vulnerable JS libraries |
-| **Site** (once per target) | HTTPS/certificate, TLS 1.0/1.1, HTTP→HTTPS redirect, CORS misconfiguration, open redirect, exposed files (`.git`, `.env`, backups, actuator, phpinfo, …, with soft-404 detection), risky HTTP methods, Host header injection, `security.txt`, Nikto/Nmap if installed |
+| **Passive** (every crawled page) | missing security headers, cookie flags, clickjacking, CSP and HSTS strength, info disclosure (versions, stack traces, debug pages), mixed content, missing SRI, CSRF-less POST forms, insecure password forms, vulnerable JS libraries, **secrets in pages and JS bundles** (API keys, tokens, private keys; masked in the report), **exposed source maps**, **JWT weaknesses** (weak HMAC secret, `alg=none`, no expiry, secrets in the payload) |
+| **Site** (once per target) | HTTPS/certificate, TLS 1.0/1.1, HTTP→HTTPS redirect, CORS misconfiguration, open redirect, exposed files (`.git`, `.env`, backups, actuator, phpinfo, …, with soft-404 detection), risky HTTP methods, Host header injection, `security.txt`, **GraphQL introspection / GraphiQL**, **unsigned (`alg=none`) session JWT accepted** (with `--auth`), Nikto, Nuclei and Nmap if installed |
 | **Active** (every injection point) | context-aware reflected XSS, SQL injection (error, boolean and time-based), SSTI, path traversal, open redirect params, OS command injection (deep mode), passive SSRF flagging, IDOR (opt-in, authenticated only) |
+| **Whole-site** (after fuzzing) | **stored XSS** (inert markers submitted through POST forms, then searched for on every page), **DOM XSS** (with `--js`: payloads in the query and `#fragment` must actually execute in Chromium), **login rate limiting** (opt-in `--enable-bruteforce-check`; sends about 12 wrong passwords for the `--auth` account, which may lock it) |
 
 Findings are de-duplicated: a missing header shows up once, with a list of
 the pages it was seen on, not once per page.
@@ -57,14 +88,16 @@ pip install -e .              # Python 3.10+
 pip install -e '.[js]' && playwright install chromium   # optional: --js crawling
 ```
 
-Nikto and Nmap are optional. webv uses them if they are installed and skips
-them otherwise:
+Nikto, Nmap and [Nuclei](https://github.com/projectdiscovery/nuclei) are
+optional. webv uses them if they are installed and skips them otherwise
+(`webv doctor` shows which ones it found):
 
 ```bash
 sudo apt install nikto nmap
+go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest   # or: brew install nuclei
 ```
 
-There is also a `Dockerfile` that bundles both tools.
+There is also a `Dockerfile` that bundles Nikto and Nmap.
 
 ## Scanning
 
@@ -171,7 +204,8 @@ webv scan <url> -f json -o - | jq .                 # report to stdout
 - **SARIF 2.1.0**: upload it to GitHub code scanning.
 - **Markdown**: for PR comments.
 
-A severity summary is always printed at the end.
+A severity summary, with coverage and any blind-spot warnings, is always
+printed at the end.
 
 **Exit codes**
 
@@ -179,7 +213,7 @@ A severity summary is always printed at the end.
 |------|---------|
 | `0` | no findings at or above `--fail-on` |
 | `1` | findings at or above `--fail-on` |
-| `2` | error: bad usage, target unreachable, permission not confirmed |
+| `2` | error: bad usage, target unreachable, permission not confirmed, or blind spots with `--strict` |
 | `130` | interrupted (a partial report was written) |
 
 **Baselines.** Accept known issues so CI only fails on new ones:
@@ -188,6 +222,13 @@ A severity summary is always printed at the end.
 webv scan <url> --write-baseline .webv-baseline.json --i-have-permission
 webv scan <url> --baseline .webv-baseline.json --fail-on medium --i-have-permission
 webv baseline create --from report.json   # or build one from an existing JSON report
+```
+
+**Compare scans.** See what changed since last time:
+
+```bash
+webv scan <url> -f json --compare last-week.json --i-have-permission   # marks NEW findings, lists fixed ones
+webv diff old.json new.json --fail-on high   # exit 1 only if a *new* High+ finding appeared
 ```
 
 **GitHub Actions.** Use the bundled composite action; see
@@ -200,6 +241,8 @@ webv baseline create --from report.json   # or build one from an existing JSON r
     i-have-permission: "true"
     fail-on: high
 ```
+
+**GitLab CI.** See [`examples/gitlab-ci.yml`](examples/gitlab-ci.yml).
 
 ## Configuration file
 
@@ -220,11 +263,18 @@ baseline = ".webv-baseline.json"
 The authorization confirmation can't be skipped from the config file. Pass
 `--i-have-permission` explicitly.
 
-## Learning mode
+## Learning mode and the practice lab
+
+`webv lab` starts a deliberately vulnerable shop on `127.0.0.1` only. Every
+bug in it is simulated: it never runs shell commands, reads real files or
+makes outbound requests. It has a challenge for most checks (22 so far; HTTPS-only ones like TLS and HSTS aren't covered), and many have a
+fixed `/safe/` twin to compare against.
 
 ```bash
+webv lab                      # start it (http://127.0.0.1:8088), or: webv lab --list
+webv scan http://127.0.0.1:8088/ --deep --js --i-have-permission
+webv learn sqli --try         # lesson + how to exploit it by hand in the lab
 webv learn list               # every topic
-webv learn xss                # short lesson: what, why, how to fix, where to practice
 webv scan <url> --explain     # narrate each check as it runs
 webv add --type xss --payload '<svg onload=alert(1)>'   # custom payloads
 webv list
@@ -238,12 +288,15 @@ and are merged with the built-in ones.
 ```bash
 pip install -e '.[dev]'
 ruff check .
-pytest              # never touches the network: tests use local throwaway servers
+pytest                       # never touches the network: tests use local throwaway servers
+python benchmark/run.py      # accuracy: lab + clean control (add --all for Juice Shop/DVWA via Docker)
 ```
 
 To add a check, write a module in `webv/checks/`, register it in
-`webv/checks/__init__.py`, and add a `knowledge_base.VULN_INFO` entry. See
-`CLAUDE.md` for the architecture.
+`webv/checks/__init__.py`, add a `knowledge_base.VULN_INFO` entry, and add a
+challenge to the lab (`webv/lab/app.py`). The lab test then requires the
+check to find the bug and stay quiet on the `/safe/` twin. See `CLAUDE.md`
+for the architecture.
 
 ## Disclaimer
 
