@@ -51,39 +51,41 @@ QUICKSTART = """
 webv quickstart
 ================
 
-1. Pick a target you're actually allowed to scan. Three good, free, legal
-   options to practice on:
-     - OWASP Juice Shop (run locally): https://owasp.org/www-project-juice-shop/
-     - testphp.vulnweb.com — a permanently-online intentionally vulnerable site
-     - PortSwigger Web Security Academy labs (free account): https://portswigger.net/web-security
+1. Start the built-in practice lab. It's a deliberately vulnerable shop
+   that runs only on your machine, so it's always legal to attack:
 
-2. Run a fast scan first — no crawling, no external tools, just the quick
-   checks, so you see output in seconds:
+       webv lab
 
-       python main.py scan http://testphp.vulnweb.com --fast
+2. In a second terminal, run a fast scan first (seconds, no crawling):
 
-3. Open the generated report_<timestamp>.html in a browser. For every
-   finding, read the "How this was detected" and "Try it yourself" sections
-   before the fix — understanding the attack is what makes the fix make sense.
+       webv scan http://127.0.0.1:8088/ --fast --i-have-permission
 
-4. Once that makes sense, run a normal scan (adds Nikto if installed) and
-   then a deep scan (crawls the site, tests every discovered form/param, and
-   adds Nmap if installed):
+3. Then a deep scan, which crawls the site and tests every form field and
+   parameter it finds:
 
-       python main.py scan http://testphp.vulnweb.com
-       python main.py scan http://testphp.vulnweb.com --deep
+       webv scan http://127.0.0.1:8088/ --deep --i-have-permission
 
-5. Try `python main.py learn xss` (or sqli / cors / idor / ...) any time you
-   want the short version of a vuln class without running a scan.
+4. Open the generated report_<timestamp>.html. For every finding, read
+   "How webv detected it" before the fix, and paste the "Reproduce it
+   yourself (curl)" command into a terminal to see the bug with your own
+   eyes. Check the Coverage section: it tells you what webv really tested.
 
-6. When you're ready to test pages that need a login, look at the auth.json
-   example in README.md and run:
+5. Learn one bug class at a time, then exploit it by hand in the lab:
 
-       python main.py login-test --auth auth.json <url>
+       webv learn xss --try          (or sqli, path-traversal, ssti, csrf ...)
 
-   before pointing a real scan at an authenticated app.
+6. Ready for your own app? Check your setup first, then scan it:
 
-Always get explicit permission before scanning anything you don't own.
+       webv doctor http://localhost:3000
+       webv scan http://localhost:3000
+
+   For pages behind a login, create auth.json (see auth.json.example) and
+   verify it with:  webv login-test --auth auth.json http://localhost:3000
+
+More legal targets once the lab is easy: OWASP Juice Shop (run it locally)
+and the free PortSwigger Web Security Academy labs.
+
+Only scan what you own or have explicit permission to test.
 """
 
 
