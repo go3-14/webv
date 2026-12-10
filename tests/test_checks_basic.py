@@ -18,7 +18,11 @@ def test_check_headers_flags_all_missing(make_server):
     client = WebvClient()
     res, _ = client.get(base + "/")
     findings = check_headers(res)
-    assert {f.detail for f in findings} == {"Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy"}
+    assert {f.key for f in findings} == {"Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy",
+                                         "Permissions-Policy", "Cross-Origin-Opener-Policy"}
+    assert {f.severity.value for f in findings if f.key in ("Permissions-Policy", "Cross-Origin-Opener-Policy")} == \
+        {"Info"}
+    assert all(f.detail.startswith(f.key + ": ") for f in findings)
     assert all(f.type == "Missing Header" for f in findings)
 
 
@@ -26,9 +30,9 @@ def test_hsts_only_expected_over_https():
     import httpx
 
     res = httpx.Response(200, request=httpx.Request("GET", "https://example.test/"))
-    assert "Strict-Transport-Security" in {f.detail for f in check_headers(res)}
+    assert "Strict-Transport-Security" in {f.key for f in check_headers(res)}
     res = httpx.Response(200, request=httpx.Request("GET", "http://example.test/"))
-    assert "Strict-Transport-Security" not in {f.detail for f in check_headers(res)}
+    assert "Strict-Transport-Security" not in {f.key for f in check_headers(res)}
 
 
 def test_check_headers_none_missing(make_server):
@@ -125,3 +129,10 @@ def test_session_cookie_without_httponly_is_medium(make_server):
     res, _ = WebvClient().get(base + "/")
     (finding,) = check_cookies(res)
     assert finding.severity == "Medium"
+
+
+def test_document_only_headers_not_expected_on_api_responses():
+    import httpx
+
+    res = httpx.Response(200, headers={"content-type": "application/json"}, request=httpx.Request("GET", "http://x/api"))
+    assert {f.key for f in check_headers(res)} == {"X-Content-Type-Options", "Referrer-Policy"}

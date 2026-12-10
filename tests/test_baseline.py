@@ -46,7 +46,7 @@ def test_cli_baseline_create_from_json_report(make_server, tmp_path):
     main(["scan", base + "/", "--fast", "--i-have-permission", "--checks", "headers", "-f", "json", "-o", str(report)])
     bl = tmp_path / "bl.json"
     assert main(["baseline", "create", "--from", str(report), "-o", str(bl)]) == EXIT_OK
-    assert len(json.loads(bl.read_text())["findings"]) == 3
+    assert len(json.loads(bl.read_text())["findings"]) == 5  # one per missing header
 
 
 def test_missing_baseline_file_is_an_error(tmp_path):
