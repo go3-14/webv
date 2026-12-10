@@ -171,6 +171,14 @@ VULN_INFO = {
         "owasp_category": "A05:2021 — Security Misconfiguration",
         "practice_target": "Google CSP Evaluator — https://csp-evaluator.withgoogle.com/ (paste your policy to see why each part matters)",
     },
+    "Weak HSTS": {
+        "description": "The Strict-Transport-Security header is present but configured too weakly to reliably force HTTPS.",
+        "risk": "A short max-age or missing includeSubDomains leaves windows where an attacker on the network can downgrade a visitor to HTTP (SSL stripping) and read or alter traffic.",
+        "fix": "Send Strict-Transport-Security: max-age=31536000; includeSubDomains (add preload once every subdomain serves HTTPS).",
+        "how_detected": "The Strict-Transport-Security header on HTTPS responses was parsed and its max-age and includeSubDomains values checked.",
+        "owasp_category": "A02:2021 — Cryptographic Failures",
+        "practice_target": "hstspreload.org — check any domain's HSTS configuration and preload eligibility",
+    },
 }
 
 

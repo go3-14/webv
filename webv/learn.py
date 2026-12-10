@@ -19,6 +19,7 @@ _TOPIC_ALIASES = {
     "headers": "Missing Header",
     "exposed-files": "Exposed Sensitive File",
     "csp": "Weak CSP",
+    "hsts": "Weak HSTS",
 }
 
 QUICKSTART = """

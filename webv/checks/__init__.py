@@ -53,6 +53,7 @@ def _registry() -> list[CheckSpec]:
     from .csp import check_csp
     from .exposed_files import check_exposed_files
     from .headers import check_headers
+    from .hsts import check_hsts
     from .idor import check_idor_point
     from .redirect import check_open_redirect, check_open_redirect_point
     from .sqli import check_sql_point
@@ -70,6 +71,8 @@ def _registry() -> list[CheckSpec]:
                   "Framing protection (X-Frame-Options / CSP frame-ancestors)", topic="Clickjacking"),
         CheckSpec("csp", "response", lambda ctx, res: check_csp(res),
                   "Content-Security-Policy strength (unsafe-inline, wildcards, ...)", topic="Weak CSP"),
+        CheckSpec("hsts", "response", lambda ctx, res: check_hsts(res),
+                  "Strict-Transport-Security strength (max-age, includeSubDomains)", topic="Weak HSTS"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),

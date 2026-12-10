@@ -35,3 +35,16 @@ def test_csp_missing_header_left_to_headers_check_and_report_only_is_info():
     assert check_csp(make_response()) == []
     (f,) = check_csp(make_response({"Content-Security-Policy-Report-Only": "default-src 'self'"}))
     assert f.severity == "Info"
+
+
+def test_hsts_good_policy_passes():
+    from webv.checks.hsts import check_hsts
+    assert check_hsts(make_response({"Strict-Transport-Security": "max-age=31536000; includeSubDomains"})) == []
+
+
+def test_hsts_weak_policies():
+    from webv.checks.hsts import check_hsts
+    assert _keys(check_hsts(make_response({"Strict-Transport-Security": "max-age=600"}))) == {
+        "short-max-age", "no-include-subdomains"}
+    assert "max-age-zero" in _keys(check_hsts(make_response({"Strict-Transport-Security": "max-age=0"})))
+    assert check_hsts(make_response({"Strict-Transport-Security": "max-age=0"}, url="http://app.test/")) == []
