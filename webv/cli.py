@@ -8,6 +8,7 @@ from . import __version__
 from .auth import load_auth, login_test
 from .checks import all_checks, select_checks
 from .config import ScanConfig
+from .findings import Severity
 from .learn import print_quickstart, print_topic
 from .payloads import add_payload, list_payloads
 from .reporters import available_formats, parse_formats
@@ -17,6 +18,17 @@ from .scanner import run_scan
 EXIT_OK = 0
 EXIT_FINDINGS = 1   # findings at/above the --fail-on threshold
 EXIT_ERROR = 2      # bad usage, unreachable target, auth not confirmed, ...
+
+
+def exit_code_for(result, fail_on: str) -> int:
+    if fail_on == "none":
+        return EXIT_OK
+    threshold = Severity.parse(fail_on)
+    failing = [f for f in result.active_findings if f.severity >= threshold]
+    if failing:
+        logging.error("%d finding(s) at or above %s severity (--fail-on %s).", len(failing), threshold, fail_on)
+        return EXIT_FINDINGS
+    return EXIT_OK
 
 
 def setup_logging(verbose: bool = False) -> None:
@@ -102,6 +114,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
     scan_p.add_argument("-f", "--format", default="html",
                         help=f"Comma-separated report formats: {', '.join(available_formats())} (default: html)")
+    scan_p.add_argument("--fail-on", default="none", type=str.lower,
+                        choices=["none", "info", "low", "medium", "high", "critical"],
+                        help="Exit with code 1 if any (non-baselined) finding is at or above this severity")
     scan_p.add_argument("--checks", help="Comma-separated allow-list of checks to run (see `webv checks`)")
     scan_p.add_argument("--skip-checks", help="Comma-separated checks to skip")
     scan_p.add_argument("--i-have-permission", action="store_true", help="Skip the interactive authorization prompt")
@@ -158,7 +173,9 @@ def main(argv=None) -> int:
             logging.error("%s", e)
             return EXIT_ERROR
         result = run_scan(config)
-        return EXIT_OK if result else EXIT_ERROR
+        if result is None:
+            return EXIT_ERROR
+        return exit_code_for(result, args.fail_on)
 
     elif args.command == "add":
         setup_logging()

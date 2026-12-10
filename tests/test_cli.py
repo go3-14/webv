@@ -62,3 +62,12 @@ def test_multiple_formats_written(make_server, tmp_path):
 
 def test_unknown_format_is_an_error():
     assert main(["scan", "http://127.0.0.1:9/", "--i-have-permission", "-f", "pdf"]) == EXIT_ERROR
+
+
+def test_fail_on_threshold(make_server, tmp_path):
+    base = _ok_server(make_server)  # plain http -> "No HTTPS" (High) + missing headers (Low)
+    common = ["scan", base + "/", "--fast", "--i-have-permission", "--checks", "headers,ssl", "-o", str(tmp_path) + "/"]
+    assert main(common) == EXIT_OK
+    assert main(common + ["--fail-on", "high"]) == 1
+    assert main(common + ["--fail-on", "critical"]) == EXIT_OK
+    assert main([*common[:-2], "--checks", "headers", "-o", str(tmp_path) + "/", "--fail-on", "medium"]) == EXIT_OK
