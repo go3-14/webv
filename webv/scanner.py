@@ -142,7 +142,7 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
             explain(check)
     cov = ctx.coverage if ctx.coverage is not None else Coverage()
     for check in by_kind["site"]:
-        if check.name in ("nikto", "nmap") and not shutil.which(check.name):
+        if check.name in ("nikto", "nmap", "nuclei") and not shutil.which(check.name):
             cov.skip(check.name, f"{check.name} is not installed")
         if config.explain:
             explain(check)

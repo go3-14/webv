@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 OK, WARN, FAIL = "ok", "warn", "fail"
+NUCLEI_INSTALL = "go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest  (or brew install nuclei)"
 _MARK = {OK: "\033[32m✓\033[0m", WARN: "\033[33m!\033[0m", FAIL: "\033[31m✗\033[0m"}
 _PLAIN = {OK: "ok  ", WARN: "warn", FAIL: "FAIL"}
 
@@ -55,11 +56,12 @@ def _packages() -> list[Item]:
 
 def _tools() -> list[Item]:
     items = []
-    for tool, used_for in (("nikto", "the nikto check (normal/deep)"), ("nmap", "the port scan (deep)")):
+    for tool, used_for in (("nikto", "the nikto check (normal/deep)"), ("nmap", "the port scan (deep)"),
+                           ("nuclei", "Nuclei's community templates (normal/deep)")):
         path = shutil.which(tool)
         items.append(Item(OK, tool, path) if path else
                       Item(WARN, tool, f"not installed — {used_for} will be skipped",
-                           f"sudo apt install {tool}  (or brew install {tool})"))
+                           NUCLEI_INSTALL if tool == "nuclei" else f"sudo apt install {tool}  (or brew install {tool})"))
     return items
 
 

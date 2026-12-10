@@ -56,6 +56,7 @@ _TOPIC_ALIASES = {
     "graphql": "GraphQL Introspection Enabled",
     "bruteforce": "No Login Rate Limiting",
     "rate-limit": "No Login Rate Limiting",
+    "nuclei": "Nuclei Finding",
 }
 
 QUICKSTART = """

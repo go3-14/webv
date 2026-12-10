@@ -57,6 +57,7 @@ def _registry() -> list[CheckSpec]:
     # and free of import cycles.
     from ..external.nikto import nikto_check
     from ..external.nmap import nmap_check
+    from ..external.nuclei import nuclei_check
     from .clickjacking import check_clickjacking
     from .command_injection import check_command_injection_point
     from .cookies import check_cookies
@@ -134,6 +135,9 @@ def _registry() -> list[CheckSpec]:
                   "Exposed .git/.env/backups and directory listing", topic="Exposed Sensitive File"),
         CheckSpec("nikto", "site", lambda ctx: nikto_check(ctx.config.url),
                   "Nikto web server scan (if installed)", modes=frozenset({"normal", "deep"})),
+        CheckSpec("nuclei", "site", nuclei_check,
+                  "Nuclei community templates, medium+ severity (if installed)", modes=frozenset({"normal", "deep"}),
+                  topic="Nuclei Finding"),
         CheckSpec("nmap", "site", lambda ctx: nmap_check(ctx.config.url),
                   "Nmap fast port scan (if installed)", modes=frozenset({"deep"})),
         CheckSpec("https_redirect", "site", lambda ctx: check_https_redirect(ctx.client, ctx.config.url),

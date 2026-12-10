@@ -342,6 +342,14 @@ VULN_INFO = {
         "owasp_category": "A07:2021 — Identification and Authentication Failures",
         "practice_target": "PortSwigger Web Security Academy — authentication labs (free): https://portswigger.net/web-security/authentication",
     },
+    "Nuclei Finding": {
+        "description": "A known issue matched by one of Nuclei's community templates — typically a specific CVE in a product you run, an exposed admin panel, or a known misconfiguration.",
+        "risk": "These are well-known, often automated attacks: if a template matches, assume attackers' scanners have already found it too.",
+        "fix": "Follow the template's reference link: usually upgrade the affected product, remove or protect the exposed panel, or fix the named misconfiguration. Re-run webv to confirm.",
+        "how_detected": "webv ran the Nuclei scanner (installed separately) with its medium/high/critical community templates, excluding intrusive and DoS templates, through the same proxy, headers and rate limit as the rest of the scan.",
+        "owasp_category": "A06:2021 — Vulnerable and Outdated Components",
+        "practice_target": "Nuclei templates are open source — read the matching YAML template to see exactly what was sent and matched: https://github.com/projectdiscovery/nuclei-templates",
+    },
 }
 
 
