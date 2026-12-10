@@ -11,12 +11,10 @@ from __future__ import annotations
 
 import re
 import threading
-from urllib.parse import urljoin
 
 from ..findings import Finding
-from .html_utils import host_of, is_html, soup_for
+from .html_utils import fetch_script, is_html, same_origin_scripts
 
-MAX_SCRIPTS_FETCHED = 20
 MAX_SCRIPT_BYTES = 3_000_000
 
 # (name, regex, severity, advice)
@@ -64,21 +62,6 @@ def find_secrets(text: str) -> list[tuple[str, str, str, str]]:
     return out
 
 
-class _State:
-    def __init__(self):
-        self.lock = threading.Lock()
-        self.scripts: set[str] = set()
-        self.fetched = 0
-
-
-_STATE_LOCK = threading.Lock()
-
-
-def _state(ctx) -> _State:
-    with _STATE_LOCK:
-        return ctx.cache.setdefault("secrets", _State())
-
-
 def _findings(text: str, where: str, page: str) -> list[Finding]:
     return [Finding(type="Exposed Secret", url=where, key=f"{name}:{masked}", cwe=798, severity=sev,
                     confidence="High" if sev != "Low" else "Medium",
@@ -96,20 +79,22 @@ def check_secrets(ctx, response) -> list:
     if not is_html(response):
         return []
     findings = _findings(response.text, page, page)
-    soup = soup_for(response)
-    if soup is None or ctx is None or ctx.client is None:
-        return findings
-    state = _state(ctx)
-    for tag in soup.find_all("script", src=True):
-        src = urljoin(page, tag["src"].strip())
-        if host_of(src) != host_of(page):
-            continue  # third-party code isn't the site owner's secret to leak
-        with state.lock:
-            if src in state.scripts or state.fetched >= MAX_SCRIPTS_FETCHED:
-                continue
-            state.scripts.add(src)
-            state.fetched += 1
-        res, _ = ctx.client.get(src)
-        if res is not None and res.status_code == 200:
-            findings += _findings(res.text[:MAX_SCRIPT_BYTES], src, page)
+    # Third-party scripts aren't the site owner's secrets to leak: same origin only.
+    for src in same_origin_scripts(response):
+        fetched = fetch_script(ctx, src)
+        if fetched is not None and not _reported(ctx, src):
+            findings += _findings(fetched[0], src, page)
     return findings
+
+
+_REPORTED_LOCK = threading.Lock()
+
+
+def _reported(ctx, src: str) -> bool:
+    """True if this script was already searched on an earlier page."""
+    with _REPORTED_LOCK:
+        done = ctx.cache.setdefault("secrets_scripts", set())
+        if src in done:
+            return True
+        done.add(src)
+        return False
