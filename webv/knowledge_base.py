@@ -275,6 +275,14 @@ VULN_INFO = {
         "owasp_category": "A03:2021 — Injection",
         "practice_target": "PortSwigger Web Security Academy — OS command injection labs — https://portswigger.net/web-security/os-command-injection",
     },
+    "Host Header Injection": {
+        "description": "The application builds absolute URLs from a client-supplied host header (Host or X-Forwarded-Host) without validating it.",
+        "risk": "Password-reset emails can contain a link to the attacker's domain (leaking the reset token when the victim clicks), and shared caches can be poisoned to serve attacker-controlled links to everyone.",
+        "fix": "Build absolute URLs from a configured canonical hostname, not from request headers; only honour X-Forwarded-Host from trusted proxies (e.g. Django ALLOWED_HOSTS, Rails config.hosts).",
+        "how_detected": "webv repeated the request with X-Forwarded-Host (and similar) set to an attacker domain and checked whether that domain appeared in the Location header or in absolute URLs in the page, when it wasn't there on the normal response.",
+        "owasp_category": "A05:2021 — Security Misconfiguration",
+        "practice_target": "PortSwigger Web Security Academy — HTTP Host header attacks — https://portswigger.net/web-security/host-header",
+    },
 }
 
 

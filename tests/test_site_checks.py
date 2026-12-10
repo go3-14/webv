@@ -84,3 +84,24 @@ def test_security_txt_present_missing_and_expired():
     old = FakeClient({("GET", "https://a.test/.well-known/security.txt"): httpx.Response(
         200, headers={"content-type": "text/plain"}, text="Contact: x\nExpires: 2001-01-01T00:00:00Z")})
     assert check_security_txt(old, "https://a.test/")[0].key == "expired"
+
+
+def test_host_header_injection_detected_and_clean(make_server):
+    from webv.checks.host_header import check_host_header
+    from webv.http_client import WebvClient
+
+    def vulnerable(h):
+        host = h.headers.get("X-Forwarded-Host") or h.headers.get("Host")
+        h.send_response(200)
+        h.end_headers()
+        h.wfile.write(f'<a href="https://{host}/reset?token=abc">reset</a>'.encode())
+
+    def safe(h):
+        h.send_response(200)
+        h.end_headers()
+        h.wfile.write(b'<a href="https://app.example/reset">reset</a>')
+
+    base = make_server({"/v": vulnerable, "/s": safe})
+    (f,) = check_host_header(WebvClient(), base + "/v")
+    assert f.param == "X-Forwarded-Host"
+    assert check_host_header(WebvClient(), base + "/s") == []

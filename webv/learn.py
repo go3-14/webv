@@ -44,6 +44,7 @@ _TOPIC_ALIASES = {
     "cmdi": "OS Command Injection",
     "command-injection": "OS Command Injection",
     "rce": "OS Command Injection",
+    "host-header": "Host Header Injection",
 }
 
 QUICKSTART = """

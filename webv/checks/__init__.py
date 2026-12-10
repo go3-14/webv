@@ -57,6 +57,7 @@ def _registry() -> list[CheckSpec]:
     from .csrf import check_csrf_forms
     from .exposed_files import check_exposed_files
     from .headers import check_headers
+    from .host_header import check_host_header
     from .hsts import check_hsts
     from .http_methods import check_http_methods
     from .https_redirect import check_https_redirect
@@ -120,6 +121,8 @@ def _registry() -> list[CheckSpec]:
                   "TRACE enabled / risky methods advertised (OPTIONS)", topic="Risky HTTP Methods"),
         CheckSpec("security_txt", "site", lambda ctx: check_security_txt(ctx.client, ctx.config.url),
                   "Published security.txt contact (RFC 9116)", topic="Missing security.txt"),
+        CheckSpec("host_header", "site", lambda ctx: check_host_header(ctx.client, ctx.config.url),
+                  "Host / X-Forwarded-Host header injection", topic="Host Header Injection"),
         # --- per injection point ---
         CheckSpec("xss", "point", lambda ctx, p: check_xss_point(ctx.client, p, ctx.payloads.get("xss", [])),
                   "Context-aware reflected XSS", topic="XSS"),
