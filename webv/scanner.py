@@ -15,6 +15,7 @@ from .crawler import crawl
 from .discovery import discover_seeds
 from .findings import Finding, dedupe
 from .http_client import WebvClient
+from .js_crawler import JSCrawlUnavailable, js_crawl
 from .knowledge_base import get_info
 from .openapi import OpenAPIError, load_spec, points_from_spec
 from .params import InjectionPoint, discover_injection_points
@@ -145,8 +146,26 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
         def on_page(done: int, queued: int, url: str) -> None:
             ctx.progress.update(f"Crawling: {done}/{config.max_pages} pages · {queued} queued · {url}")
 
-        pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
-                      seeds=seeds, on_page=on_page)
+        js_points: list[InjectionPoint] = []
+        if config.use_playwright:
+            try:
+                pages, js_points = js_crawl(client, config.url, scope, max_depth=max_depth,
+                                            max_pages=config.max_pages, verify_tls=config.verify_tls,
+                                            on_page=on_page)
+            except JSCrawlUnavailable as e:
+                logging.warning("%s — falling back to the HTML crawler.", e)
+                pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
+                              seeds=seeds, on_page=on_page)
+            else:
+                # Seeds from robots/sitemap still go through the plain crawler.
+                if seeds:
+                    known = {p.url for p in pages}
+                    extra = crawl(client, config.url, max_depth=1, max_pages=config.max_pages, scope=scope,
+                                  seeds=seeds)
+                    pages += [p for p in extra if p.url not in known]
+        else:
+            pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
+                          seeds=seeds, on_page=on_page)
         ctx.progress.clear()
         result.endpoints = [p.url for p in pages if p.url != config.url]
         # Passive checks on every crawled page; site-wide findings (a missing
@@ -156,7 +175,7 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
                 passive(page.response)
         if not pages:
             passive(start_response)
-        points = [p for p in discover_injection_points(pages) if scope.allows(p.url)]
+        points = [p for p in discover_injection_points(pages) + js_points if scope.allows(p.url)]
         if config.read_only:
             skipped = sum(1 for p in points if p.method != "get")
             points = [p for p in points if p.method == "get"]

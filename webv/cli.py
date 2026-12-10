@@ -150,6 +150,9 @@ def build_parser() -> argparse.ArgumentParser:
                          help="Don't seed the crawl from robots.txt / sitemap.xml")
     scope_g.add_argument("--respect-robots", action="store_true",
                          help="Treat robots.txt Disallow rules as out of scope (default: crawl them too)")
+    scope_g.add_argument("--js", dest="use_playwright", action="store_true",
+                         help="Render pages in headless Chromium to find JS-built links/forms and XHR/fetch "
+                              "API calls (needs: pip install 'webv[js]' && playwright install chromium)")
     scope_g.add_argument("--read-only", action="store_true",
                          help="Never submit POST forms (only GET requests are fuzzed) — for production targets")
     http_g = scan_p.add_argument_group("HTTP")
@@ -272,7 +275,7 @@ def main(argv=None) -> int:
             headers=dict(parse_header(h) for h in _as_list(args.header)), cookie=args.cookie,
             user_agent=args.user_agent, proxy=args.proxy, verify_tls=args.verify_tls, timeout=args.timeout,
             retries=max(0, args.retries),
-            openapi=args.openapi,
+            openapi=args.openapi, use_playwright=args.use_playwright,
             progress=not args.quiet and not args.verbose and sys.stderr.isatty(),
         )
         try:

@@ -53,6 +53,7 @@ SCAN_KEYS: dict[str, tuple[str, tuple[type, ...]]] = {
     "retries": ("retries", (int,)),
     "rate": ("rate", (int, float)),
     "openapi": ("openapi", (str,)),
+    "js": ("use_playwright", (bool,)),
     "explain": ("explain", (bool,)),
     "verbose": ("verbose", (bool,)),
     "quiet": ("quiet", (bool,)),

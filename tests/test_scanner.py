@@ -64,3 +64,23 @@ def test_ctrl_c_returns_partial_result(make_server, monkeypatch):
     assert result.interrupted
     assert any(f.type == "No HTTPS" for f in result.findings)  # site checks ran before the interrupt
     assert result.finished_at is not None
+
+
+def test_js_crawl_falls_back_to_html_crawler(make_server, monkeypatch):
+    from webv import scanner
+    from webv.js_crawler import JSCrawlUnavailable
+
+    def page(h):
+        h.send_response(200)
+        h.send_header("Content-Type", "text/html")
+        h.end_headers()
+        h.wfile.write(b'<a href="/a">a</a>')
+
+    def unavailable(*a, **k):
+        raise JSCrawlUnavailable("no playwright")
+
+    monkeypatch.setattr(scanner, "js_crawl", unavailable)
+    base = make_server({"/": page, "/a": page})
+    cfg = ScanConfig(url=base + "/", mode="normal", checks={"headers"}, i_have_permission=True,
+                     use_playwright=True, use_sitemap=False)
+    assert scanner.execute_scan(cfg).endpoints == [base + "/a"]
