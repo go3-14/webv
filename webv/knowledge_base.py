@@ -187,6 +187,14 @@ VULN_INFO = {
         "owasp_category": "A05:2021 — Security Misconfiguration",
         "practice_target": "PortSwigger Web Security Academy — Information disclosure labs — https://portswigger.net/web-security/information-disclosure",
     },
+    "Mixed Content": {
+        "description": "An HTTPS page pulls in scripts, styles, frames, forms or media over unencrypted HTTP.",
+        "risk": "Anyone on the network can replace an HTTP-loaded script or stylesheet and take over the 'secure' page; browsers block most active mixed content, which also breaks the page for users.",
+        "fix": "Load every resource over HTTPS (or protocol-relative to the page); add the CSP directive upgrade-insecure-requests as a safety net.",
+        "how_detected": "On HTTPS pages, every script/iframe/stylesheet/form/media URL in the markup was resolved and checked for an http:// scheme.",
+        "owasp_category": "A02:2021 — Cryptographic Failures",
+        "practice_target": "MDN — Mixed content — https://developer.mozilla.org/en-US/docs/Web/Security/Mixed_content",
+    },
 }
 
 

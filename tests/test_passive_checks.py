@@ -81,3 +81,19 @@ def test_info_disclosure_framework_signatures():
     }
     for key, body in samples.items():
         assert key in _keys(check_info_disclosure(make_response(body=body))), key
+
+
+def test_mixed_content_active_and_passive():
+    from webv.checks.mixed_content import check_mixed_content
+    body = ('<html><script src="http://cdn.test/a.js"></script><link rel="stylesheet" href="http://cdn.test/s.css">'
+            '<link rel="canonical" href="http://app.test/"><img src="http://img.test/x.png">'
+            '<script src="/local.js"></script></html>')
+    findings = {f.key: f for f in check_mixed_content(make_response(body=body))}
+    assert set(findings) == {"active", "passive"}
+    assert "a.js" in findings["active"].detail and "canonical" not in findings["active"].detail
+
+
+def test_mixed_content_ignored_on_http_pages():
+    from webv.checks.mixed_content import check_mixed_content
+    body = '<script src="http://cdn.test/a.js"></script>'
+    assert check_mixed_content(make_response(body=body, url="http://app.test/")) == []

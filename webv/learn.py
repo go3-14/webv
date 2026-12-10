@@ -22,6 +22,7 @@ _TOPIC_ALIASES = {
     "hsts": "Weak HSTS",
     "info-disclosure": "Information Disclosure",
     "disclosure": "Information Disclosure",
+    "mixed-content": "Mixed Content",
 }
 
 QUICKSTART = """
