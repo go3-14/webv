@@ -43,6 +43,35 @@ def _cookies_for(client: WebvClient, url: str) -> list[dict]:
             for c in client.client.cookies.jar]
 
 
+def new_browser_context(browser, client: WebvClient, start: str, verify_tls: bool):
+    """A browser context carrying the session, with credential headers sent
+    only to hosts the client trusts. A page also loads CDNs, analytics and
+    fonts, and none of them may receive the user's token or API key."""
+    headers = dict(client.client.headers)
+    creds = {k: v for k, v in headers.items() if k.lower() in client.credential_headers}
+    plain = {k: v for k, v in headers.items() if k not in creds}
+    context = browser.new_context(ignore_https_errors=not verify_tls, extra_http_headers=plain)
+    if creds:
+        origin = urlsplit(start).netloc.lower()
+
+        def trusted(url: str) -> bool:
+            if client.trusted_host is None and not client.secure_only:
+                return urlsplit(url).netloc.lower() == origin
+            return client.trusted(url)
+
+        def add_credentials(route, request):
+            if trusted(request.url):
+                route.continue_(headers={**request.headers, **creds})
+            else:
+                route.continue_()
+
+        context.route("**/*", add_credentials)
+    cookies = _cookies_for(client, start)
+    if cookies:
+        context.add_cookies(cookies)
+    return context
+
+
 def js_crawl(client: WebvClient, start_url: str, scope: Scope, max_depth: int = 2, max_pages: int = 25,
              verify_tls: bool = True, timeout_ms: int = 15000, on_page=None) -> tuple[list[Page], list[InjectionPoint]]:
     try:
@@ -92,11 +121,7 @@ def js_crawl(client: WebvClient, start_url: str, scope: Scope, max_depth: int = 
         except PlaywrightError as e:
             raise JSCrawlUnavailable(f"Could not start Chromium ({e}). Run: playwright install chromium") from e
         try:
-            context = browser.new_context(ignore_https_errors=not verify_tls,
-                                          extra_http_headers=dict(client.client.headers))
-            cookies = _cookies_for(client, start)
-            if cookies:
-                context.add_cookies(cookies)
+            context = new_browser_context(browser, client, start, verify_tls)
             page = context.new_page()
             page.on("request", on_request)
             while queue and len(rendered) < max_pages:

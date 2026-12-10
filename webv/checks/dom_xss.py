@@ -52,7 +52,7 @@ def check_dom_xss(ctx) -> list:
         from playwright.sync_api import sync_playwright
     except ImportError:
         return []
-    from ..js_crawler import _cookies_for
+    from ..js_crawler import new_browser_context
 
     client = ctx.client
     urls = list(dict.fromkeys(p.url for p in ctx.pages if p.response is not None))
@@ -68,11 +68,7 @@ def check_dom_xss(ctx) -> list:
             logging.warning("DOM XSS check skipped: Chromium won't start (%s).", e)
             return []
         try:
-            context = browser.new_context(ignore_https_errors=not ctx.config.verify_tls,
-                                          extra_http_headers=dict(client.client.headers))
-            cookies = _cookies_for(client, ctx.config.url)
-            if cookies:
-                context.add_cookies(cookies)
+            context = new_browser_context(browser, client, ctx.config.url, ctx.config.verify_tls)
             page = context.new_page()
 
             def on_dialog(dialog) -> None:
