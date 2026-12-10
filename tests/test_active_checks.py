@@ -75,3 +75,31 @@ def test_ssti_not_flagged_for_plain_reflection(make_server):
 
     base = make_server({"/hi": handler})
     assert check_ssti_point(WebvClient(), _point(base, "/hi", "name", "bob")) == []
+
+
+def test_command_injection_time_based(make_server, monkeypatch):
+    import re
+    import time
+
+    import webv.checks.command_injection as cmdi
+
+    monkeypatch.setattr(cmdi, "SLEEP_SECONDS", 1)
+
+    def handler(h):
+        host = _qs(h, "host")
+        m = re.search(r";sleep (\d+);", host)  # toy: only the ';' separator "works"
+        if m:
+            time.sleep(int(m.group(1)))
+        h.send_response(200)
+        h.end_headers()
+        h.wfile.write(b"PING ok")
+
+    base = make_server({"/ping": handler})
+    (f,) = cmdi.check_command_injection_point(WebvClient(), _point(base, "/ping", "host", "127.0.0.1"))
+    assert f.type == "OS Command Injection" and ";sleep 1;" in f.detail
+
+
+def test_cmdi_registered_for_deep_mode_only():
+    from webv.checks import select_checks
+    assert "cmdi" not in {c.name for c in select_checks("normal")}
+    assert "cmdi" in {c.name for c in select_checks("deep")}

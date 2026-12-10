@@ -267,6 +267,14 @@ VULN_INFO = {
         "owasp_category": "A03:2021 — Injection",
         "practice_target": "PortSwigger Web Security Academy — Server-side template injection labs — https://portswigger.net/web-security/server-side-template-injection",
     },
+    "OS Command Injection": {
+        "description": "User input is passed to a system shell (system(), exec(), backticks, subprocess with shell=True), so shell metacharacters let it run extra commands.",
+        "risk": "The attacker runs arbitrary commands on the server with the application's privileges — reading data, installing malware, pivoting into the internal network.",
+        "fix": "Don't call a shell with user input. Use library APIs instead of shelling out, or pass arguments as a list without a shell (subprocess.run([...], shell=False)) and validate input against an allow-list.",
+        "how_detected": "In deep mode webv appended shell separators followed by sleep (;sleep 5;, |sleep 5, $(sleep 5), `sleep 5`, ...) to parameter values. It measured normal latency first, required the response to be ~5s slower, and confirmed that a sleep-0 variant is fast and the sleep payload slow again.",
+        "owasp_category": "A03:2021 — Injection",
+        "practice_target": "PortSwigger Web Security Academy — OS command injection labs — https://portswigger.net/web-security/os-command-injection",
+    },
 }
 
 

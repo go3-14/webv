@@ -50,6 +50,7 @@ def _registry() -> list[CheckSpec]:
     from ..external.nikto import nikto_check
     from ..external.nmap import nmap_check
     from .clickjacking import check_clickjacking
+    from .command_injection import check_command_injection_point
     from .cookies import check_cookies
     from .cors import check_cors
     from .csp import check_csp
@@ -132,6 +133,8 @@ def _registry() -> list[CheckSpec]:
                   "Path traversal / local file read on file-like parameters", topic="Path Traversal"),
         CheckSpec("ssti", "point", lambda ctx, p: check_ssti_point(ctx.client, p),
                   "Server-side template injection (evaluated arithmetic)", topic="Server-Side Template Injection"),
+        CheckSpec("cmdi", "point", lambda ctx, p: check_command_injection_point(ctx.client, p),
+                  "OS command injection (time-based)", modes=frozenset({"deep"}), topic="OS Command Injection"),
         CheckSpec("ssrf", "point", lambda ctx, p: check_ssrf_point(p),
                   "Passive SSRF-prone parameter flagging", topic="Potential SSRF"),
         CheckSpec("idor", "point", lambda ctx, p: check_idor_point(ctx.client, p),

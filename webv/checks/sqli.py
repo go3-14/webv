@@ -8,11 +8,11 @@ three different approaches instead of one.
 
 import difflib
 import re
-import time
 
 from ..findings import Finding
 from ..http_client import WebvClient
 from ..params import InjectionPoint, send_point
+from .timing import time_based_probe
 
 # Real database error strings — only appear on actual SQL errors, not on any
 # page that happens to mention the word 'sql' or 'error'.
@@ -149,50 +149,24 @@ def _boolean_based(client: WebvClient, point: InjectionPoint):
     return None
 
 
-def _timed(client: WebvClient, point: InjectionPoint, value: str, capture: bool = False):
-    start = time.monotonic()
-    res, transcript = send_point(client, point, value, capture=capture)
-    return res, transcript, time.monotonic() - start
-
-
 def _time_based(client: WebvClient, point: InjectionPoint):
-    """Slow endpoints are the classic false positive here, so: measure the
-    normal latency first, require the delay to exceed it by most of the sleep
-    time, then confirm with SLEEP(0) (fast) and SLEEP(n) again (slow)."""
-    n = SLEEP_SECONDS
-    base_value = point.original_value or "1"
-    baseline = []
-    for _ in range(2):
-        res, _, elapsed = _timed(client, point, base_value)
-        if res is None:
-            return None
-        baseline.append(elapsed)
-    slowest_normal = max(baseline)
-    needed = slowest_normal + 0.8 * n
-
-    for template in TIME_PAYLOADS:
-        payload = base_value + template.format(n=n)
-        res, transcript, elapsed = _timed(client, point, payload, capture=True)
-        if res is None or elapsed < needed:
-            continue
-        _, _, zero = _timed(client, point, base_value + template.format(n=0))
-        _, _, again = _timed(client, point, payload)
-        if zero < slowest_normal + 0.5 * n and again >= needed:
-            return Finding(
-                type="SQL Injection",
-                url=point.url,
-                param=point.param,
-                cwe=89,
-                detail=(
-                    f"[time-based blind] {point.param}={payload!r} delayed the response by {elapsed:.1f}s "
-                    f"(normal: {slowest_normal:.1f}s; reproduced at {again:.1f}s, and the 0-second variant "
-                    f"took {zero:.1f}s) — consistent with an injected sleep executing in the database."
-                ),
-                severity="High",
-                confidence="Medium",
-                transcript=transcript.as_dict() if transcript else None,
-            )
-    return None
+    hit = time_based_probe(client, point, TIME_PAYLOADS, SLEEP_SECONDS)
+    if hit is None:
+        return None
+    return Finding(
+        type="SQL Injection",
+        url=point.url,
+        param=point.param,
+        cwe=89,
+        detail=(
+            f"[time-based blind] {point.param}={hit.payload!r} delayed the response by {hit.elapsed:.1f}s "
+            f"(normal: {hit.normal:.1f}s; reproduced at {hit.again:.1f}s, and the 0-second variant "
+            f"took {hit.zero:.1f}s) — consistent with an injected sleep executing in the database."
+        ),
+        severity="High",
+        confidence="Medium",
+        transcript=hit.transcript,
+    )
 
 
 def check_sql_point(client: WebvClient, point: InjectionPoint, payloads: list, deep: bool = False) -> list:
