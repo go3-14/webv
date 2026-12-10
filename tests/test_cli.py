@@ -1,0 +1,43 @@
+import pytest
+
+from webv.cli import EXIT_ERROR, EXIT_OK, build_parser, main
+
+
+def test_fast_and_deep_are_mutually_exclusive(capsys):
+    with pytest.raises(SystemExit) as e:
+        build_parser().parse_args(["scan", "http://x", "--fast", "--deep"])
+    assert e.value.code == 2
+
+
+def test_scan_without_tty_and_without_permission_flag_fails_cleanly(monkeypatch):
+    import io
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert main(["scan", "http://127.0.0.1:9/"]) == EXIT_ERROR
+
+
+def test_unknown_check_is_an_error():
+    assert main(["scan", "http://127.0.0.1:9/", "--i-have-permission", "--checks", "nope"]) == EXIT_ERROR
+
+
+def test_unreachable_target_is_an_error():
+    assert main(["scan", "http://127.0.0.1:9/", "--fast", "--i-have-permission"]) == EXIT_ERROR
+
+
+def test_checks_command_lists_checks(capsys):
+    assert main(["checks"]) == EXIT_OK
+    assert "sqli" in capsys.readouterr().out
+
+
+def test_explain_prints_how_each_check_works(make_server, tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+
+    def ok(h):
+        h.send_response(200)
+        h.send_header("Content-Type", "text/html")
+        h.end_headers()
+        h.wfile.write(b"<html>hi</html>")
+
+    base = make_server({"/": ok})
+    assert main(["scan", base + "/", "--fast", "--i-have-permission", "--explain", "--checks", "cors,xss"]) == EXIT_OK
+    out = capsys.readouterr().out
+    assert "» cors" in out and "» xss" in out and "How:" in out

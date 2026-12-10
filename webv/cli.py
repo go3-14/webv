@@ -12,10 +12,19 @@ from .learn import print_quickstart, print_topic
 from .payloads import add_payload, list_payloads
 from .scanner import run_scan
 
+# Exit codes (stable, for scripts and CI).
+EXIT_OK = 0
+EXIT_FINDINGS = 1   # findings at/above the --fail-on threshold
+EXIT_ERROR = 2      # bad usage, unreachable target, auth not confirmed, ...
+
 
 def setup_logging(verbose: bool = False) -> None:
     level = logging.DEBUG if verbose else logging.INFO
-    logging.basicConfig(level=level, format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S")
+    logging.basicConfig(level=level, format="%(asctime)s [%(levelname)s] %(message)s", datefmt="%H:%M:%S",
+                        force=True)
+    # httpx/httpcore log every request at INFO, which buries webv's own output.
+    for noisy in ("httpx", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.DEBUG if verbose else logging.WARNING)
 
 
 def print_banner() -> None:
@@ -41,7 +50,14 @@ def _confirm_authorization(skip_prompt: bool) -> bool:
         "webv is for scanning systems you own or are explicitly authorized to test.\n"
         "Scanning a system without authorization may be illegal in your jurisdiction."
     )
-    answer = input("Do you have authorization to scan this target? [y/N]: ").strip().lower()
+    if not sys.stdin or not sys.stdin.isatty():
+        logging.error("No terminal to confirm authorization on. Pass --i-have-permission to scan "
+                      "non-interactively (e.g. in CI) — only for targets you're authorized to test.")
+        return False
+    try:
+        answer = input("Do you have authorization to scan this target? [y/N]: ").strip().lower()
+    except EOFError:
+        return False
     return answer in ("y", "yes")
 
 
@@ -71,8 +87,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     scan_p = sub.add_parser("scan", help="Scan a target URL")
     scan_p.add_argument("target")
-    scan_p.add_argument("--fast", action="store_true", help="Fast mode: baseline checks only, no crawl/external tools")
-    scan_p.add_argument("--deep", action="store_true", help="Deep mode: crawl + fuzz every discovered param + Nikto + Nmap")
+    mode_g = scan_p.add_mutually_exclusive_group()
+    mode_g.add_argument("--fast", action="store_true", help="Fast mode: baseline checks only, no crawl/external tools")
+    mode_g.add_argument("--deep", action="store_true", help="Deep mode: crawl + fuzz every discovered param + Nikto + Nmap")
     scan_p.add_argument("--verbose", action="store_true")
     scan_p.add_argument("--explain", action="store_true", help="Print a short explanation before each check runs")
     scan_p.add_argument("--auth", help="Path to an auth.json for authenticated scanning")
@@ -112,14 +129,15 @@ def main(argv=None) -> int:
 
     if args.command == "scan":
         setup_logging(verbose=args.verbose)
-        if args.fast and args.deep:
-            logging.error("--fast and --deep are mutually exclusive. Choose one.")
-            return 1
         if not _confirm_authorization(args.i_have_permission):
             logging.error("Authorization not confirmed. Aborting.")
-            return 1
+            return EXIT_ERROR
 
-        auth = load_auth(args.auth) if args.auth else None
+        try:
+            auth = load_auth(args.auth) if args.auth else None
+        except (OSError, ValueError) as e:
+            logging.error("Could not load auth file %s: %s", args.auth, e)
+            return EXIT_ERROR
         mode = "fast" if args.fast else "deep" if args.deep else "normal"
         config = ScanConfig(
             url=args.target, mode=mode, verbose=args.verbose, explain=args.explain,
@@ -132,13 +150,13 @@ def main(argv=None) -> int:
             select_checks(mode, only=config.checks, skip=config.skip_checks)
         except ValueError as e:
             logging.error("%s", e)
-            return 1
+            return EXIT_ERROR
         report = run_scan(config)
-        return 0 if report else 1
+        return EXIT_OK if report else EXIT_ERROR
 
     elif args.command == "add":
         setup_logging()
-        return 0 if add_payload(args.type, args.payload) else 1
+        return EXIT_OK if add_payload(args.type, args.payload) else EXIT_ERROR
 
     elif args.command == "list":
         list_payloads()
@@ -158,11 +176,11 @@ def main(argv=None) -> int:
 
     elif args.command == "login-test":
         setup_logging()
-        return 0 if login_test(args.auth, args.target) else 1
+        return EXIT_OK if login_test(args.auth, args.target) else EXIT_ERROR
 
     else:
         parser.print_help()
-        return 1
+        return EXIT_ERROR
 
 
 if __name__ == "__main__":

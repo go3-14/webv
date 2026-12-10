@@ -4,6 +4,7 @@ the report writer.
 """
 
 import logging
+import textwrap
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
@@ -12,6 +13,7 @@ from .config import ScanConfig
 from .crawler import crawl
 from .findings import Finding, dedupe
 from .http_client import WebvClient
+from .knowledge_base import get_info
 from .params import InjectionPoint, discover_injection_points
 from .payloads import load_payloads
 from .report import generate_report
@@ -19,6 +21,14 @@ from .report import generate_report
 
 def _base_point(url: str, param: str) -> InjectionPoint:
     return InjectionPoint(url=url, method="get", param=param, location="query")
+
+
+def explain(check: CheckSpec) -> None:
+    """--explain: say what a check is about to do and how it decides, before it runs."""
+    info = get_info(check.topic) if check.topic else None
+    print(f"\n» {check.name}: {check.description}")
+    if info and info.get("how_detected", "N/A") != "N/A":
+        print(textwrap.fill(f"  How: {info['how_detected']}", width=100, subsequent_indent="       "))
 
 
 def _safe_run(check: CheckSpec, *args) -> list[Finding]:
@@ -76,7 +86,12 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
             for check in by_kind["response"]:
                 vulns.extend(_safe_run(check, ctx, response))
 
+        if config.explain:
+            for check in by_kind["response"]:
+                explain(check)
         for check in by_kind["site"]:
+            if config.explain:
+                explain(check)
             logging.info("Running %s check...", check.name)
             vulns.extend(_safe_run(check, ctx))
 
@@ -108,6 +123,9 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
             logging.info("IDOR check needs an authenticated session — skipping it.")
             point_checks = [c for c in point_checks if c.name != "idor"]
         if point_checks:
+            if config.explain:
+                for check in point_checks:
+                    explain(check)
             logging.info("Fuzzing %d injection point(s)...", len(points))
             vulns.extend(_fuzz_points(ctx, points, point_checks))
 
