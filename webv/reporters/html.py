@@ -76,6 +76,7 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; word-break: 
     </div>
     {% if interrupted %}<div class="banner">&#9888; The scan was interrupted — this report is partial.</div>{% endif %}
     {% for w in warnings %}<div class="banner">&#9888; <b>Blind spot:</b> {{ w }}</div>{% endfor %}
+    {% if diff %}<p><b>Compared with {{ diff.previous }}:</b> {{ diff.summary() }}</p>{% endif %}
 </div></div>
 <div class="container">
 <div class="summary">
@@ -100,6 +101,7 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; word-break: 
     <h3>{{ v.type }}{% if v.key and not v.param %} <span class="tag">{{ v.key }}</span>{% endif %}
         <span class="badge {{ v.severity|lower }}">{{ v.severity }}</span>
         <span class="tag">confidence: {{ v.confidence }}</span>
+        {% if v.diff == "new" %}<span class="badge high">NEW</span>{% endif %}
         {% if v.info.owasp_category != "N/A" %}<span class="tag">{{ v.info.owasp_category }}</span>{% endif %}
         {% if v.cwe %}<a class="tag" href="https://cwe.mitre.org/data/definitions/{{ v.cwe }}.html"
             target="_blank" rel="noopener noreferrer">CWE-{{ v.cwe }}</a>{% endif %}
@@ -138,6 +140,11 @@ HTTP {{ v.transcript.status_code }}
 {% endfor %}
 {% endif %}
 
+{% if diff and diff.fixed %}
+<h2>Fixed since the previous scan</h2>
+<div class="card low"><ul>{% for f in diff.fixed %}<li><b>{{ f.type }}</b>{% if f.key and not f.param %} ({{ f.key }}){% endif %}
+    &middot; <span class="where">{{ f.url }}{% if f.param %} [{{ f.param }}]{% endif %}</span> &middot; was {{ f.severity }}</li>{% endfor %}</ul></div>
+{% endif %}
 {% if coverage %}
 <h2>Coverage</h2>
 <div class="card">
@@ -205,5 +212,6 @@ def render_html(result: ScanResult) -> str:
         requests=result.request_stats.get("requests"),
         checks_run=result.checks_run,
         warnings=result.warnings,
+        diff=result.diff,
         coverage=result.coverage.to_dict() if result.coverage is not None else None,
     )

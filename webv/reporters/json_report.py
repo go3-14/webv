@@ -34,6 +34,11 @@ def to_json_dict(result: ScanResult, include_lessons: bool = True) -> dict:
         "endpoints": result.endpoints,
         "coverage": result.coverage.to_dict() if result.coverage is not None else None,
         "warnings": result.warnings,
+        "compare": None if result.diff is None else {
+            "previous": result.diff.previous, "new": len(result.diff.new), "unchanged": len(result.diff.unchanged),
+            "fixed": [{k: f.get(k) for k in ("fingerprint", "type", "severity", "url", "param", "key")}
+                      for f in result.diff.fixed],
+        },
         "findings": findings,
     }
 

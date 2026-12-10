@@ -100,6 +100,8 @@ class Finding:
     also_seen_on: list = field(default_factory=list)
     # Set when a baseline file marks this finding as accepted.
     suppressed: bool = False
+    # Set by --compare: "new" or "unchanged" relative to a previous report.
+    diff: str | None = None
 
     def __post_init__(self):
         self.severity = Severity.parse(self.severity)

@@ -16,6 +16,7 @@ from .baseline import (
 )
 from .checks import all_checks, select_checks
 from .config import ScanConfig
+from .diff import DiffError, diff_reports, load_report, new_at_or_above, print_diff
 from .doctor import run_doctor
 from .findings import Severity
 from .http_client import parse_header
@@ -184,6 +185,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Write every finding of this scan to FILE as the new baseline")
     scan_p.add_argument("--checks", help="Comma-separated allow-list of checks to run (see `webv checks`)")
     scan_p.add_argument("--skip-checks", help="Comma-separated checks to skip")
+    scan_p.add_argument("--compare", metavar="REPORT.json",
+                        help="Mark findings as new/unchanged against a previous JSON report and list what was fixed")
     scan_p.add_argument("--strict", action="store_true",
                         help="Exit with code 2 if the scan had blind spots (failed login, nothing crawled, "
                              "many failed requests) — so CI can't pass a scan that didn't really look")
@@ -215,6 +218,12 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_parser("quickstart", help="Print a guided first-scan walkthrough")
 
     parser.scan_parser = scan_p  # main() layers webv.toml defaults onto it
+
+    diff_p = sub.add_parser("diff", help="Compare two JSON reports: new, fixed and unchanged findings")
+    diff_p.add_argument("old", help="The earlier report (--format json)")
+    diff_p.add_argument("new", help="The later report")
+    diff_p.add_argument("--fail-on", default="none", choices=["none", "info", "low", "medium", "high", "critical"],
+                        help="Exit 1 if a *new* finding is at or above this severity")
 
     lab_p = sub.add_parser("lab", help="Run a deliberately vulnerable practice app on 127.0.0.1")
     lab_p.add_argument("--port", type=int, default=8088, help="Port to listen on (default: 8088)")
@@ -295,7 +304,7 @@ def main(argv=None) -> int:
             headers=dict(parse_header(h) for h in _as_list(args.header)), cookie=args.cookie,
             user_agent=args.user_agent, proxy=args.proxy, verify_tls=args.verify_tls, timeout=args.timeout,
             retries=max(0, args.retries),
-            openapi=args.openapi, use_playwright=args.use_playwright,
+            openapi=args.openapi, use_playwright=args.use_playwright, compare=args.compare,
             progress=not args.quiet and not args.verbose and sys.stderr.isatty(),
         )
         try:
@@ -304,6 +313,8 @@ def main(argv=None) -> int:
             config.formats = parse_formats(args.format)
             if args.output == "-" and len(config.formats) != 1:
                 raise ValueError("-o - (stdout) needs exactly one --format")
+            if config.compare:
+                load_report(config.compare)  # fail fast on a missing/invalid previous report
             if config.openapi and not config.openapi.startswith(("http://", "https://")):
                 load_spec(config.openapi)  # fail fast on a missing/invalid local spec
         except ValueError as e:
@@ -372,6 +383,15 @@ def main(argv=None) -> int:
     elif args.command == "quickstart":
         print_quickstart()
         return 0
+
+    elif args.command == "diff":
+        try:
+            d = diff_reports(load_report(args.old), load_report(args.new), previous=args.old)
+        except DiffError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return EXIT_ERROR
+        print_diff(d)
+        return EXIT_FINDINGS if new_at_or_above(d, args.fail_on) else EXIT_OK
 
     elif args.command == "lab":
         from .lab import CHALLENGES, serve_lab

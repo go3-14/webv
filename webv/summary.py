@@ -37,6 +37,8 @@ def print_summary(result: ScanResult, stream=None) -> None:
         pts = ", ".join(f"{n} {loc}" for loc, n in sorted(cov.points.items())) or "none"
         out.append(c(f"Coverage: {cov.pages} page(s), {cov.forms} form(s), injection points: {pts}"
                      + (f", auth: {cov.auth}" if cov.auth != "none" else ""), _DIM))
+    if result.diff is not None:
+        out.append(c(f"Compared with {result.diff.previous}: {result.diff.summary()}", _BOLD))
     for warning in result.warnings:
         out.append(c(f"⚠ {warning}", _COLOR["Medium"]))
     if findings:
@@ -49,9 +51,16 @@ def print_summary(result: ScanResult, stream=None) -> None:
             sev = c(f"{f.severity.value:<8}", _COLOR[f.severity.value])
             where = f.url + (f" [{f.param}]" if f.param else "")
             more = c(f" (+{len(f.also_seen_on)} more)", _DIM) if f.also_seen_on else ""
-            out.append(f"  {sev} {label(f):<{width}}  {where}{more}")
+            new = c("NEW ", _BOLD) if f.diff == "new" else ""
+            out.append(f"  {sev} {new}{label(f):<{width}}  {where}{more}")
         if len(findings) > MAX_LINES:
             out.append(c(f"  … and {len(findings) - MAX_LINES} more in the report", _DIM))
+    if result.diff is not None and result.diff.fixed:
+        out.append("")
+        out.append(c(f"Fixed since {result.diff.previous}:", _COLOR["Low"]))
+        for f in result.diff.fixed[:MAX_LINES]:
+            out.append(f"  {f.get('severity', ''):<8} {f['type']}  {f.get('url', '')}"
+                       + (f" [{f['param']}]" if f.get("param") else ""))
     if result.report_paths:
         out.append("")
         for p in result.report_paths:

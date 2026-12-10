@@ -35,6 +35,13 @@ def render_markdown(result: ScanResult) -> str:
         lines += ["> ⚠️ Scan was interrupted — results are partial.", ""]
     for warning in result.warnings:
         lines += [f"> ⚠️ **Blind spot:** {_cell(warning, 400)}", ""]
+    if result.diff is not None:
+        lines += [f"**Compared with previous scan:** {result.diff.summary()}", ""]
+        if result.diff.fixed:
+            lines += ["<details><summary>✅ Fixed since the previous scan</summary>", ""]
+            lines += [f"- {f.get('severity', '')} {_cell(f['type'])} — {_cell(f.get('url', ''), 120)}"
+                      + (f" (`{f['param']}`)" if f.get("param") else "") for f in result.diff.fixed]
+            lines += ["", "</details>", ""]
     cov = result.coverage
     if cov is not None:
         pts = ", ".join(f"{n} {loc}" for loc, n in sorted(cov.points.items())) or "none"
@@ -50,7 +57,8 @@ def render_markdown(result: ScanResult) -> str:
         where = f.url + (f" (`{f.param}`)" if f.param else "")
         if f.also_seen_on:
             where += f" +{len(f.also_seen_on)} more"
-        lines.append(f"| {_ICON[f.severity.value]} {f.severity.value} | {_cell(f.type)} | {_cell(where, 120)} "
+        new = "🆕 " if f.diff == "new" else ""
+        lines.append(f"| {_ICON[f.severity.value]} {f.severity.value} | {new}{_cell(f.type)} | {_cell(where, 120)} "
                      f"| {_cell(f.detail)} |")
     if len(findings) > MAX_DETAILED:
         lines.append(f"\n_…and {len(findings) - MAX_DETAILED} more — see the full HTML/JSON report._")

@@ -23,6 +23,7 @@ class ScanResult:
     report_paths: list = field(default_factory=list)
     request_stats: dict = field(default_factory=dict)
     coverage: object = None  # webv.coverage.Coverage
+    diff: object = None      # webv.diff.ScanDiff when --compare was used
 
     @property
     def warnings(self) -> list[str]:

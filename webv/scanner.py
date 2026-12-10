@@ -15,6 +15,7 @@ from .checks import CheckSpec, ScanContext, select_checks
 from .config import ScanConfig
 from .coverage import Coverage, looks_like_spa
 from .crawler import crawl
+from .diff import DiffError, apply_compare
 from .discovery import discover_seeds
 from .findings import Finding, dedupe
 from .http_client import WebvClient
@@ -65,6 +66,12 @@ def run_scan(config: ScanConfig) -> ScanResult | None:
         suppressed, stale = apply_baseline(result, config.baseline)
         logging.info("Baseline: %d finding(s) suppressed, %d baseline entr%s no longer seen.",
                      suppressed, stale, "y" if stale == 1 else "ies")
+    if config.compare:
+        try:
+            d = apply_compare(result, config.compare)
+            logging.info("Compared with %s: %s.", config.compare, d.summary())
+        except DiffError as e:
+            logging.error("--compare skipped: %s", e)
     logging.info("Scan complete. %d finding(s) found.", len(result.active_findings))
     result.report_paths = write_reports(result, config.formats, config.output)
     return result
