@@ -63,6 +63,7 @@ def _registry() -> list[CheckSpec]:
     from .cors import check_cors
     from .csp import check_csp
     from .csrf import check_csrf_forms
+    from .dom_xss import check_dom_xss
     from .exposed_files import check_exposed_files
     from .headers import check_headers
     from .host_header import check_host_header
@@ -167,6 +168,9 @@ def _registry() -> list[CheckSpec]:
         CheckSpec("stored_xss", "after", check_stored_xss,
                   "Stored XSS: submit a marker via POST forms, then re-read every page",
                   modes=frozenset({"normal", "deep"}), topic="Stored XSS"),
+        CheckSpec("dom_xss", "after", check_dom_xss,
+                  "DOM XSS: payloads in query/#fragment executed in headless Chromium (needs --js)",
+                  modes=frozenset({"normal", "deep"}), topic="DOM XSS"),
     ]
 
 

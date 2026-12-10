@@ -251,6 +251,9 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
     for check in by_kind["after"]:
         if ctx.cancelled.is_set():
             break
+        if check.name == "dom_xss" and not config.use_playwright:
+            cov.skip("dom_xss", "needs --js (a real browser)")
+            continue
         if config.explain:
             explain(check)
         logging.info("Running %s check...", check.name)

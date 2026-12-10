@@ -373,7 +373,8 @@ def main(argv=None) -> int:
         from .lab import CHALLENGES, serve_lab
         if args.list:
             for c in CHALLENGES:
-                print(f"{c.id:<16} {c.title:<45} learn: {c.topic}" + ("  [--deep]" if c.deep_only else ""))
+                flags = "".join(f"  [{f}]" for f, on in (("--deep", c.deep_only), ("--js", c.needs_js)) if on)
+                print(f"{c.id:<16} {c.title:<45} learn: {c.topic}{flags}")
             return EXIT_OK
         try:
             serve_lab(args.port)

@@ -79,12 +79,16 @@ def start_lab() -> int:
 
 
 def lab_target(port: int) -> dict:
+    from webv.js_crawler import playwright_available
     from webv.lab import CHALLENGES
+    js = playwright_available()
     return {
-        "description": "webv practice lab (every challenge, plus /safe/ twins as false-positive guards)",
+        "description": "webv practice lab (every challenge, plus /safe/ twins as false-positive guards)"
+                       + ("" if js else " — without --js: install playwright for the browser-only challenges"),
         "url": f"http://127.0.0.1:{port}/",
-        "args": ["--deep"],
-        "must": [{"type": c.finding, "param": f"^{c.param}$" if c.param else None, "id": c.id} for c in CHALLENGES],
+        "args": ["--deep"] + (["--js"] if js else []),
+        "must": [{"type": c.finding, "param": f"^{c.param}$" if c.param else None, "id": c.id}
+                 for c in CHALLENGES if js or not c.needs_js],
         "must_not": [{"type": ".*", "url": "/safe/", "regex_type": True}],
     }
 

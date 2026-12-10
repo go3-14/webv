@@ -318,6 +318,14 @@ VULN_INFO = {
         "owasp_category": "A03:2021 — Injection",
         "practice_target": "webv lab (the guestbook challenge); PortSwigger Web Security Academy — stored XSS labs (free): https://portswigger.net/web-security/cross-site-scripting/stored",
     },
+    "DOM XSS": {
+        "description": "The page's own JavaScript takes attacker-controlled input (the URL's query string or #fragment, postMessage, storage) and writes it into the page through a dangerous sink such as innerHTML or document.write.",
+        "risk": "Same impact as any XSS — session theft, acting as the user — but the server never sees anything suspicious (a #fragment isn't even sent to it), so server-side filters and HTTP-only scanners miss it.",
+        "fix": "Write untrusted data with textContent / setAttribute instead of innerHTML, outerHTML, insertAdjacentHTML or document.write; use your framework's safe bindings (avoid dangerouslySetInnerHTML, v-html, [innerHTML]); sanitise with DOMPurify when HTML is really needed; enable Trusted Types via CSP.",
+        "how_detected": "With --js, webv loaded each crawled URL in headless Chromium with an <img onerror=alert(token)> payload in every query parameter and in the #fragment, and reported only when that exact alert actually fired — proof the script executed. Hits where the server reflected the payload are left to the reflected-XSS check.",
+        "owasp_category": "A03:2021 — Injection",
+        "practice_target": "webv lab (the DOM XSS challenge, scan with --js); PortSwigger Web Security Academy — DOM-based XSS labs (free): https://portswigger.net/web-security/cross-site-scripting/dom-based",
+    },
 }
 
 

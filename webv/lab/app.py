@@ -41,6 +41,7 @@ class Challenge:
     try_it: str           # how to exploit it by hand
     fixed: str | None = None   # a safe twin of the route, if any
     deep_only: bool = False
+    needs_js: bool = False     # only found with --js (a real browser)
 
 
 CHALLENGES: list[Challenge] = [
@@ -50,6 +51,10 @@ CHALLENGES: list[Challenge] = [
     Challenge("stored-xss", "Stored XSS in the guestbook", "stored-xss", "/guestbook", "Stored XSS", "message",
               "Sign the guestbook with <b onmouseover=alert(1)>hi</b>, then reload: everyone who opens the page now "
               "gets your markup.", fixed="/safe/guestbook"),
+    Challenge("dom-xss", "DOM XSS in the welcome banner", "dom-xss", "/welcome?name=friend", "DOM XSS", "name",
+              "The server never echoes 'name' — the page's JavaScript puts it into innerHTML. Try "
+              "name=<img src=x onerror=alert(1)> (webv only sees this with --js).", fixed="/safe/welcome?name=friend",
+              needs_js=True),
     Challenge("sqli", "SQL injection in the product page", "sqli", "/product?id=1", "SQL Injection", "id",
               "Try id=1' (a database error leaks) then id=1 OR 1=1 (every product is listed).",
               fixed="/safe/product?id=1"),
@@ -239,6 +244,12 @@ class LabHandler(http.server.BaseHTTPRequestHandler):
         self._send(_page("Guestbook", f'<form method="post" action="{action}"><input name="name" placeholder="Name">'
                          f'<textarea name="message"></textarea><button>Sign</button></form><ul>{items}</ul>'))
 
+    def welcome(self, p, safe=False):
+        sink = "textContent" if safe else "innerHTML"
+        self._send(_page("Welcome", '<p id="banner"></p><script>'
+                         "var name = new URLSearchParams(location.search).get('name') || 'friend';"
+                         f"document.getElementById('banner').{sink} = 'Welcome back, ' + name + '!';</script>"))
+
     def product(self, p, safe=False):
         pid = p.get("id", "1")
         try:
@@ -317,6 +328,8 @@ ROUTES = {
     "/safe/search": lambda h, p: h.search(p, safe=True),
     "/guestbook": LabHandler.guestbook,
     "/safe/guestbook": lambda h, p: h.guestbook(p, safe=True),
+    "/welcome": LabHandler.welcome,
+    "/safe/welcome": lambda h, p: h.welcome(p, safe=True),
     "/product": LabHandler.product,
     "/safe/product": lambda h, p: h.product(p, safe=True),
     "/download": LabHandler.download,
@@ -349,8 +362,9 @@ def serve_lab(port: int = DEFAULT_PORT) -> None:
     print(f"webv practice lab running at {url}  (local only — Ctrl+C to stop)\n")
     print("Challenges:")
     for c in CHALLENGES:
-        print(f"  - {c.title:<45} {url.rstrip('/')}{c.path}" + ("   [--deep]" if c.deep_only else ""))
-    print(f"\nScan it:   webv scan {url} --deep --i-have-permission")
+        flags = "".join(f"   [{f}]" for f, on in (("--deep", c.deep_only), ("--js", c.needs_js)) if on)
+        print(f"  - {c.title:<45} {url.rstrip('/')}{c.path}{flags}")
+    print(f"\nScan it:   webv scan {url} --deep --i-have-permission   (add --js for the browser-only bugs)")
     print("Learn:     webv learn <topic> --try   (e.g. webv learn xss --try)\n")
     try:
         server.serve_forever()

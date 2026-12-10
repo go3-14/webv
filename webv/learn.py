@@ -52,6 +52,7 @@ _TOPIC_ALIASES = {
     "jwt": "Weak JWT",
     "stored-xss": "Stored XSS",
     "persistent-xss": "Stored XSS",
+    "dom-xss": "DOM XSS",
 }
 
 QUICKSTART = """
@@ -123,7 +124,8 @@ def print_try(topic: str, lab_url: str = "http://127.0.0.1:8088") -> bool:
         print(f"   {c.try_it}")
         if c.fixed:
             print(f"3. Compare with the fixed version: {base}{c.fixed} — the same input is harmless there.")
-    deep = " --deep" if any(c.deep_only for c in challenges) else ""
+    deep = (" --deep" if any(c.deep_only for c in challenges) else "") + \
+        (" --js" if any(c.needs_js for c in challenges) else "")
     print(f"4. Let webv find it:   webv scan {base}/{deep} --i-have-permission")
     print("   Open the report and use the 'Reproduce it yourself (curl)' command on the finding.\n")
     return True
