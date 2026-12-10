@@ -47,3 +47,20 @@ def test_read_only_mode_never_posts(make_server):
     cfg = ScanConfig(url=base + "/", mode="normal", checks={"xss"}, i_have_permission=True, read_only=True)
     execute_scan(cfg)
     assert posts == []
+
+
+def test_ctrl_c_returns_partial_result(make_server, monkeypatch):
+    from webv import scanner
+
+    base = make_server({"/": lambda h: (h.send_response(200), h.send_header("Content-Type", "text/html"),
+                                        h.end_headers(), h.wfile.write(b"<html>x</html>"))})
+
+    def boom(*a, **k):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(scanner, "crawl", boom)
+    cfg = ScanConfig(url=base + "/", mode="normal", checks={"headers", "ssl", "xss"}, i_have_permission=True)
+    result = scanner.execute_scan(cfg)
+    assert result.interrupted
+    assert any(f.type == "No HTTPS" for f in result.findings)  # site checks ran before the interrupt
+    assert result.finished_at is not None

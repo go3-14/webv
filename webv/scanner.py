@@ -62,11 +62,12 @@ def run_scan(config: ScanConfig) -> ScanResult | None:
 
 
 def execute_scan(config: ScanConfig) -> ScanResult | None:
+    """Run the scan. Ctrl+C stops it early but still returns a ScanResult
+    (marked interrupted) with everything found up to that point."""
     logging.info("Starting scan: %s (mode=%s)", config.url, config.mode)
 
     extra = {"idor"} if config.enable_idor else set()
     checks = select_checks(config.mode, only=config.checks, skip=config.skip_checks, extra=extra)
-    by_kind = {k: [c for c in checks if c.kind == k] for k in ("response", "site", "point")}
     logging.debug("Selected checks: %s", ", ".join(c.name for c in checks))
 
     client = WebvClient(auth=config.auth, delay=config.delay, timeout=config.timeout, headers=config.headers,
@@ -77,79 +78,20 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         if res is None:
             logging.error("Could not reach target URL. Aborting.")
             return None
-
         if config.auth and not client.authenticated:
             logging.warning("Auth was configured but did not succeed — scanning unauthenticated.")
 
-        scope = Scope.build(config.url, config.include, config.exclude, config.scope_subdomains,
-                            config.default_excludes)
         result = ScanResult(target=config.url, mode=config.mode, checks_run=[c.name for c in checks])
         ctx = ScanContext(client=client, config=config, payloads=load_payloads())
         vulns: list[Finding] = []
-
-        def passive(response) -> None:
-            for check in by_kind["response"]:
-                vulns.extend(_safe_run(check, ctx, response))
-
-        if config.explain:
-            for check in by_kind["response"]:
-                explain(check)
-        for check in by_kind["site"]:
-            if config.explain:
-                explain(check)
-            logging.info("Running %s check...", check.name)
-            vulns.extend(_safe_run(check, ctx))
-
-        discovered_endpoints = []
-        if config.is_fast:
-            logging.info("Fast mode — baseline fuzzing on the target URL only, no crawl.")
-            passive(res)
-            points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
-        else:
-            max_depth = config.max_depth if config.is_deep else 1
-            seeds: list[str] = []
-            if config.use_sitemap or config.respect_robots:
-                seeds, robots_excludes = discover_seeds(client, config.url, config.respect_robots)
-                if not config.use_sitemap:
-                    seeds = []
-                if robots_excludes:
-                    scope = Scope.build(config.url, config.include, list(config.exclude) + robots_excludes,
-                                        config.scope_subdomains, config.default_excludes)
-            logging.info("Crawling to discover pages and forms...")
-            pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
-                          seeds=seeds)
-            discovered_endpoints = [p.url for p in pages if p.url != config.url]
-            # Passive checks on every crawled page; site-wide findings (a missing
-            # header, a cookie flag) collapse into one finding during dedupe.
-            for page in pages:
-                if page.response is not None:
-                    passive(page.response)
-            if not pages:
-                passive(res)
-            points = [p for p in discover_injection_points(pages) if scope.allows(p.url)]
-            if config.read_only:
-                skipped = sum(1 for p in points if p.method != "get")
-                points = [p for p in points if p.method == "get"]
-                if skipped:
-                    logging.info("Read-only mode: not submitting %d POST form field(s).", skipped)
-            if not points:
-                # Nothing discovered dynamically — fall back to the classic baseline.
-                points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
-            logging.info("Found %d injection point(s) across %d page(s).", len(points), len(pages))
-
-        point_checks = by_kind["point"]
-        if "idor" in {c.name for c in point_checks} and not client.authenticated:
-            logging.info("IDOR check needs an authenticated session — skipping it.")
-            point_checks = [c for c in point_checks if c.name != "idor"]
-        if point_checks:
-            if config.explain:
-                for check in point_checks:
-                    explain(check)
-            logging.info("Fuzzing %d injection point(s)...", len(points))
-            vulns.extend(_fuzz_points(ctx, points, point_checks))
+        try:
+            _run_phases(ctx, checks, res, result, vulns)
+        except KeyboardInterrupt:
+            ctx.cancelled.set()
+            result.interrupted = True
+            logging.warning("Interrupted — finishing with a partial report of what was found so far.")
 
         result.findings = dedupe(vulns)
-        result.endpoints = discovered_endpoints
         result.finished_at = datetime.now(timezone.utc)
         result.request_stats = dict(client.stats)
         return result
@@ -157,17 +99,94 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         client.close()
 
 
-def _fuzz_points(ctx: ScanContext, points: list[InjectionPoint], checks: list[CheckSpec]) -> list[Finding]:
-    findings: list[Finding] = []
+def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, result: ScanResult,
+                vulns: list[Finding]) -> None:
+    config, client = ctx.config, ctx.client
+    by_kind = {k: [c for c in checks if c.kind == k] for k in ("response", "site", "point")}
+    scope = Scope.build(config.url, config.include, config.exclude, config.scope_subdomains,
+                        config.default_excludes)
+
+    def passive(response) -> None:
+        for check in by_kind["response"]:
+            vulns.extend(_safe_run(check, ctx, response))
+
+    if config.explain:
+        for check in by_kind["response"]:
+            explain(check)
+    for check in by_kind["site"]:
+        if config.explain:
+            explain(check)
+        logging.info("Running %s check...", check.name)
+        vulns.extend(_safe_run(check, ctx))
+
+    if config.is_fast:
+        logging.info("Fast mode — baseline fuzzing on the target URL only, no crawl.")
+        passive(start_response)
+        points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
+    else:
+        max_depth = config.max_depth if config.is_deep else 1
+        seeds: list[str] = []
+        if config.use_sitemap or config.respect_robots:
+            seeds, robots_excludes = discover_seeds(client, config.url, config.respect_robots)
+            if not config.use_sitemap:
+                seeds = []
+            if robots_excludes:
+                scope = Scope.build(config.url, config.include, list(config.exclude) + robots_excludes,
+                                    config.scope_subdomains, config.default_excludes)
+        logging.info("Crawling to discover pages and forms...")
+        pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
+                      seeds=seeds)
+        result.endpoints = [p.url for p in pages if p.url != config.url]
+        # Passive checks on every crawled page; site-wide findings (a missing
+        # header, a cookie flag) collapse into one finding during dedupe.
+        for page in pages:
+            if page.response is not None:
+                passive(page.response)
+        if not pages:
+            passive(start_response)
+        points = [p for p in discover_injection_points(pages) if scope.allows(p.url)]
+        if config.read_only:
+            skipped = sum(1 for p in points if p.method != "get")
+            points = [p for p in points if p.method == "get"]
+            if skipped:
+                logging.info("Read-only mode: not submitting %d POST form field(s).", skipped)
+        if not points:
+            # Nothing discovered dynamically — fall back to the classic baseline.
+            points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
+        logging.info("Found %d injection point(s) across %d page(s).", len(points), len(pages))
+
+    point_checks = by_kind["point"]
+    if "idor" in {c.name for c in point_checks} and not client.authenticated:
+        logging.info("IDOR check needs an authenticated session — skipping it.")
+        point_checks = [c for c in point_checks if c.name != "idor"]
+    if point_checks:
+        if config.explain:
+            for check in point_checks:
+                explain(check)
+        logging.info("Fuzzing %d injection point(s)...", len(points))
+        _fuzz_points(ctx, points, point_checks, vulns)
+
+
+def _fuzz_points(ctx: ScanContext, points: list[InjectionPoint], checks: list[CheckSpec],
+                 findings: list[Finding]) -> None:
+    """Fuzz points concurrently, appending to `findings` as results arrive so
+    an interrupted scan keeps whatever was already confirmed."""
 
     def work(point: InjectionPoint) -> list[Finding]:
         results: list[Finding] = []
         for check in checks:
+            if ctx.cancelled.is_set():
+                break
             results.extend(_safe_run(check, ctx, point))
         return results
 
-    with ThreadPoolExecutor(max_workers=max(1, ctx.config.concurrency)) as pool:
+    pool = ThreadPoolExecutor(max_workers=max(1, ctx.config.concurrency))
+    try:
         futures = [pool.submit(work, p) for p in points]
         for future in as_completed(futures):
             findings.extend(future.result())
-    return findings
+    except KeyboardInterrupt:
+        ctx.cancelled.set()
+        pool.shutdown(wait=False, cancel_futures=True)
+        raise
+    pool.shutdown(wait=True)

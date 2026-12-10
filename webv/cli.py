@@ -30,6 +30,7 @@ from .summary import print_summary
 EXIT_OK = 0
 EXIT_FINDINGS = 1   # findings at/above the --fail-on threshold
 EXIT_ERROR = 2      # bad usage, unreachable target, auth not confirmed, ...
+EXIT_INTERRUPTED = 130  # Ctrl+C (a partial report was still written)
 
 
 def exit_code_for(result, fail_on: str) -> int:
@@ -295,6 +296,8 @@ def main(argv=None) -> int:
             logging.info("Baseline written: %s (%d finding(s))", args.write_baseline, n)
         # When the report itself goes to stdout, keep stdout clean for piping.
         print_summary(result, stream=sys.stderr if args.output == "-" else sys.stdout)
+        if result.interrupted:
+            return EXIT_INTERRUPTED
         return exit_code_for(result, args.fail_on)
 
     elif args.command == "add":

@@ -15,6 +15,7 @@ tests); the small adapters below bind them to a ScanContext.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -30,6 +31,8 @@ class ScanContext:
     payloads: dict = field(default_factory=dict)
     # Scratch space shared by every check during one scan (memoisation).
     cache: dict = field(default_factory=dict)
+    # Set on Ctrl+C so worker threads stop picking up new work.
+    cancelled: threading.Event = field(default_factory=threading.Event)
 
 
 @dataclass(frozen=True)
