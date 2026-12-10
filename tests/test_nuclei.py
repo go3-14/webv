@@ -1,6 +1,6 @@
 import json
 
-from webv.external.nuclei import build_command, parse_nuclei
+from webv.external.nuclei import build_command, parse_nuclei, rate_for_delay
 
 LINE = json.dumps({
     "template-id": "git-config", "matched-at": "http://h/.git/config", "host": "http://h",
@@ -23,6 +23,14 @@ def test_command_is_safe_by_default():
     assert "intrusive" in cmd[cmd.index("-exclude-tags") + 1] and "dos" in cmd[cmd.index("-exclude-tags") + 1]
     assert ["-H", "Authorization: Bearer x"] == cmd[cmd.index("-H"):cmd.index("-H") + 2]
     assert cmd[cmd.index("-proxy") + 1] == "http://127.0.0.1:8080" and cmd[cmd.index("-rate-limit") + 1] == "5"
+
+
+def test_slow_delay_still_rate_limits_nuclei():
+    assert rate_for_delay(0) == (None, None)
+    assert rate_for_delay(0.25) == (4, None)
+    assert rate_for_delay(2.5) == (1, 3)  # one request every 3s, never "no limit"
+    cmd = build_command("http://h/", rate=1, rate_period=3)
+    assert cmd[cmd.index("-rate-limit") + 1] == "1" and cmd[cmd.index("-rate-limit-duration") + 1] == "3s"
 
 
 def test_unknown_severity_defaults_to_medium():

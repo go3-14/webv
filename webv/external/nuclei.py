@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import subprocess
 
 from ..findings import Finding
@@ -24,7 +25,8 @@ _SEVERITY = {"critical": "Critical", "high": "High", "medium": "Medium", "low": 
 
 
 def build_command(url: str, headers: dict | None = None, proxy: str | None = None,
-                  rate: int | None = None) -> list[str]:
+                  rate: int | None = None, rate_period: int | None = None) -> list[str]:
+    """`rate` requests per `rate_period` seconds (default: per second)."""
     cmd = ["nuclei", "-u", url, "-jsonl", "-silent", "-no-color", "-disable-update-check",
            "-severity", SEVERITIES, "-exclude-tags", EXCLUDED_TAGS, "-timeout", "10"]
     for name, value in (headers or {}).items():
@@ -33,7 +35,19 @@ def build_command(url: str, headers: dict | None = None, proxy: str | None = Non
         cmd += ["-proxy", proxy]
     if rate:
         cmd += ["-rate-limit", str(rate)]
+        if rate_period and rate_period > 1:
+            cmd += ["-rate-limit-duration", f"{rate_period}s"]
     return cmd
+
+
+def rate_for_delay(delay: float) -> tuple[int | None, int | None]:
+    """webv's delay between requests -> nuclei's (rate, period in seconds).
+    A delay over 1s must still throttle: 1 request per ceil(delay) seconds."""
+    if not delay or delay <= 0:
+        return None, None
+    if delay <= 1:
+        return max(1, int(1 / delay)), None
+    return 1, math.ceil(delay)
 
 
 def parse_nuclei(jsonl: str) -> list[Finding]:
@@ -81,10 +95,10 @@ def nuclei_check(ctx) -> list:
     cookie = "; ".join(f"{c.name}={c.value}" for c in ctx.client.client.cookies.jar)
     if cookie:
         headers["Cookie"] = cookie
-    rate = int(1 / cfg.delay) if cfg.delay else None
+    rate, period = rate_for_delay(cfg.delay)
     logging.info("Running Nuclei (up to %ds)...", MAX_TIME_SECONDS)
     try:
-        res = subprocess.run(build_command(cfg.url, headers, cfg.proxy, rate), capture_output=True, text=True,
+        res = subprocess.run(build_command(cfg.url, headers, cfg.proxy, rate, period), capture_output=True, text=True,
                              timeout=MAX_TIME_SECONDS)
     except subprocess.TimeoutExpired as e:
         logging.warning("Nuclei hit the %ds limit; keeping the results it produced.", MAX_TIME_SECONDS)
