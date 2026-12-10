@@ -16,6 +16,7 @@ from .baseline import (
 )
 from .checks import all_checks, select_checks
 from .config import ScanConfig
+from .doctor import run_doctor
 from .findings import Severity
 from .http_client import parse_header
 from .learn import print_quickstart, print_topic
@@ -210,6 +211,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser.scan_parser = scan_p  # main() layers webv.toml defaults onto it
 
+    doc_p = sub.add_parser("doctor", help="Check your setup (tools, config, auth) and optionally a target")
+    doc_p.add_argument("target", nargs="?", help="Also check this URL is reachable (and the login works)")
+    doc_p.add_argument("--auth", help="auth.json to validate (default: ./auth.json if present)")
+    doc_p.add_argument("-c", "--config", help="webv.toml to validate (default: ./webv.toml if present)")
+    doc_p.add_argument("-k", "--insecure", action="store_true", help="Accept self-signed certificates")
+
     login_p = sub.add_parser("login-test", help="Verify an auth.json works before scanning")
     login_p.add_argument("target")
     login_p.add_argument("--auth", required=True)
@@ -355,6 +362,10 @@ def main(argv=None) -> int:
     elif args.command == "quickstart":
         print_quickstart()
         return 0
+
+    elif args.command == "doctor":
+        logging.basicConfig(level=logging.CRITICAL)  # doctor prints its own results
+        return run_doctor(args.target, auth=args.auth, config=args.config, insecure=args.insecure)
 
     elif args.command == "login-test":
         setup_logging()
