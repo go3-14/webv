@@ -71,6 +71,7 @@ def _registry() -> list[CheckSpec]:
     from .sri import check_sri
     from .ssl_tls import check_ssl, check_tls_protocols
     from .ssrf import check_ssrf_point
+    from .ssti import check_ssti_point
     from .xss import check_xss_point
 
     return [
@@ -129,6 +130,8 @@ def _registry() -> list[CheckSpec]:
                   "Open redirect on discovered destination-like parameters", topic="Open Redirect"),
         CheckSpec("path_traversal", "point", lambda ctx, p: check_path_traversal_point(ctx.client, p),
                   "Path traversal / local file read on file-like parameters", topic="Path Traversal"),
+        CheckSpec("ssti", "point", lambda ctx, p: check_ssti_point(ctx.client, p),
+                  "Server-side template injection (evaluated arithmetic)", topic="Server-Side Template Injection"),
         CheckSpec("ssrf", "point", lambda ctx, p: check_ssrf_point(p),
                   "Passive SSRF-prone parameter flagging", topic="Potential SSRF"),
         CheckSpec("idor", "point", lambda ctx, p: check_idor_point(ctx.client, p),

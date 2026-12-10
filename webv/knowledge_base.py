@@ -259,6 +259,14 @@ VULN_INFO = {
         "owasp_category": "A01:2021 — Broken Access Control",
         "practice_target": "PortSwigger Web Security Academy — Path traversal labs — https://portswigger.net/web-security/file-path-traversal",
     },
+    "Server-Side Template Injection": {
+        "description": "User input is placed inside a server-side template and evaluated as template code rather than inserted as plain text.",
+        "risk": "Template languages can usually reach the host language (Python, Java, Ruby, JS), so SSTI almost always means remote code execution — full compromise of the server.",
+        "fix": "Pass user input to templates only as data (render_template('page.html', name=value)), never concatenate it into the template source; use a sandboxed/logic-less engine where user-authored templates are a feature.",
+        "how_detected": "webv sent arithmetic in several template syntaxes ({{1337*7331}}, ${...}, <%= ... %>, #{...}) and checked whether the computed result 9801547 appeared in the response (and not on the normal page).",
+        "owasp_category": "A03:2021 — Injection",
+        "practice_target": "PortSwigger Web Security Academy — Server-side template injection labs — https://portswigger.net/web-security/server-side-template-injection",
+    },
 }
 
 

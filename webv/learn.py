@@ -39,6 +39,8 @@ _TOPIC_ALIASES = {
     "path-traversal": "Path Traversal",
     "lfi": "Path Traversal",
     "traversal": "Path Traversal",
+    "ssti": "Server-Side Template Injection",
+    "template-injection": "Server-Side Template Injection",
 }
 
 QUICKSTART = """

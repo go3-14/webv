@@ -45,3 +45,33 @@ def test_path_traversal_skips_non_file_params_and_safe_handlers(make_server):
     base = make_server({"/view": handler})
     assert check_path_traversal_point(WebvClient(), _point(base, "/view", "file", "intro.txt")) == []
     assert check_path_traversal_point(WebvClient(), _point(base, "/view", "q", "shoes")) == []
+
+
+def test_ssti_detected_for_jinja_like_engine(make_server):
+    import re
+
+    from webv.checks.ssti import check_ssti_point
+
+    def handler(h):
+        name = _qs(h, "name")
+        # toy "template engine": evaluates {{ a*b }}
+        rendered = re.sub(r"\{\{(\d+)\*(\d+)\}\}", lambda m: str(int(m.group(1)) * int(m.group(2))), name)
+        h.send_response(200)
+        h.end_headers()
+        h.wfile.write(f"<p>Hello {rendered}</p>".encode())
+
+    base = make_server({"/hi": handler})
+    (f,) = check_ssti_point(WebvClient(), _point(base, "/hi", "name", "bob"))
+    assert f.severity == "Critical" and "Jinja2" in f.detail
+
+
+def test_ssti_not_flagged_for_plain_reflection(make_server):
+    from webv.checks.ssti import check_ssti_point
+
+    def handler(h):
+        h.send_response(200)
+        h.end_headers()
+        h.wfile.write(f"<p>Hello {_qs(h, 'name')}</p>".encode())
+
+    base = make_server({"/hi": handler})
+    assert check_ssti_point(WebvClient(), _point(base, "/hi", "name", "bob")) == []
