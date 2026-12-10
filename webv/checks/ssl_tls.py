@@ -1,5 +1,6 @@
 """HTTPS usage and certificate checks (stdlib ssl only)."""
 
+import ipaddress
 import logging
 import socket
 import ssl
@@ -19,19 +20,37 @@ def _connect(hostname: str, port: int, context: ssl.SSLContext, timeout: float =
         raise
 
 
+def _is_local_host(hostname: str | None) -> bool:
+    """localhost, *.localhost, loopback and private-range IPs: a dev or CI
+    target where plain HTTP is expected, so it shouldn't fail --fail-on high."""
+    if not hostname:
+        return False
+    host = hostname.lower().rstrip(".")
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return ip.is_loopback or ip.is_private or ip.is_link_local
+
+
 def check_ssl(url: str) -> list:
     findings = []
     parsed = urlparse(url)
     hostname = parsed.hostname
 
     if parsed.scheme != "https":
+        local = _is_local_host(hostname)
         findings.append(Finding(
             type="No HTTPS",
             url=url,
             site_wide=True,
             cwe=319,
-            detail="Site does not use HTTPS — all traffic is transmitted in plaintext.",
-            severity="High",
+            detail=("Target is a local/private address served over plain HTTP — fine for development, "
+                    "but make sure the deployed site uses HTTPS." if local else
+                    "Site does not use HTTPS — all traffic is transmitted in plaintext."),
+            severity="Info" if local else "High",
             confidence="High",
         ))
         return findings

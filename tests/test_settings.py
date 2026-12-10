@@ -49,8 +49,8 @@ def test_scan_uses_config_file_and_cli_overrides(make_server, tmp_path, monkeypa
     monkeypatch.chdir(tmp_path)
     (tmp_path / "webv.toml").write_text(
         f'[scan]\ntarget = "{base}/"\nmode = "fast"\nchecks = ["ssl"]\nformat = ["json"]\n'
-        f'output = "out/"\nfail_on = "high"\n')
-    # config: plain-http target + fail_on high -> exit 1
+        f'output = "out/"\nfail_on = "info"\n')
+    # config: plain-http target + fail_on info (No HTTPS is Info on localhost) -> exit 1
     assert main(["scan", "--i-have-permission"]) == 1
     assert list((tmp_path / "out").glob("*.json"))
     # CLI flag overrides the config value

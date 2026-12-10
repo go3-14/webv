@@ -11,7 +11,14 @@ from webv.checks.ssl_tls import check_ssl
 
 def test_plain_http_reports_no_https():
     (f,) = check_ssl("http://example.test/")
-    assert f.type == "No HTTPS"
+    assert f.type == "No HTTPS" and f.severity == "High"
+
+
+@pytest.mark.parametrize("url", ["http://localhost:3000/", "http://127.0.0.1/", "http://app.localhost/",
+                                 "http://192.168.1.20/", "http://[::1]:8000/"])
+def test_plain_http_on_local_dev_hosts_is_info(url):
+    (f,) = check_ssl(url)
+    assert f.type == "No HTTPS" and f.severity == "Info"
 
 
 @pytest.fixture
