@@ -5,6 +5,7 @@ the report writer.
 
 import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
 
 from .checks import CheckSpec, ScanContext, select_checks
 from .config import ScanConfig
@@ -30,7 +31,27 @@ def _safe_run(check: CheckSpec, *args) -> list[Finding]:
         return []
 
 
+@dataclass
+class ScanResult:
+    target: str
+    mode: str
+    findings: list[Finding] = field(default_factory=list)
+    endpoints: list[str] = field(default_factory=list)
+
+
 def run_scan(config: ScanConfig) -> str | None:
+    """Scan and write the HTML report. Returns the report path, or None if
+    the target couldn't be scanned."""
+    result = execute_scan(config)
+    if result is None:
+        return None
+    report_path = generate_report(result.findings, result.target, result.mode.upper(), result.endpoints)
+    logging.info("Scan complete. %d finding(s) found.", len(result.findings))
+    logging.info("Report saved: %s", report_path)
+    return report_path
+
+
+def execute_scan(config: ScanConfig) -> ScanResult | None:
     logging.info("Starting scan: %s (mode=%s)", config.url, config.mode)
 
     extra = {"idor"} if config.enable_idor else set()
@@ -51,8 +72,9 @@ def run_scan(config: ScanConfig) -> str | None:
         ctx = ScanContext(client=client, config=config, payloads=load_payloads())
         vulns: list[Finding] = []
 
-        for check in by_kind["response"]:
-            vulns.extend(_safe_run(check, ctx, res))
+        def passive(response) -> None:
+            for check in by_kind["response"]:
+                vulns.extend(_safe_run(check, ctx, response))
 
         for check in by_kind["site"]:
             logging.info("Running %s check...", check.name)
@@ -61,12 +83,20 @@ def run_scan(config: ScanConfig) -> str | None:
         discovered_endpoints = []
         if config.is_fast:
             logging.info("Fast mode — baseline fuzzing on the target URL only, no crawl.")
+            passive(res)
             points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
         else:
             max_depth = config.max_depth if config.is_deep else 1
             logging.info("Crawling to discover pages and forms...")
             pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages)
             discovered_endpoints = [p.url for p in pages if p.url != config.url]
+            # Passive checks on every crawled page; site-wide findings (a missing
+            # header, a cookie flag) collapse into one finding during dedupe.
+            for page in pages:
+                if page.response is not None:
+                    passive(page.response)
+            if not pages:
+                passive(res)
             points = discover_injection_points(pages)
             if not points:
                 # Nothing discovered dynamically — fall back to the classic baseline.
@@ -81,11 +111,8 @@ def run_scan(config: ScanConfig) -> str | None:
             logging.info("Fuzzing %d injection point(s)...", len(points))
             vulns.extend(_fuzz_points(ctx, points, point_checks))
 
-        vulns = dedupe(vulns)
-        report_path = generate_report(vulns, config.url, config.mode.upper(), discovered_endpoints)
-        logging.info("Scan complete. %d finding(s) found.", len(vulns))
-        logging.info("Report saved: %s", report_path)
-        return report_path
+        return ScanResult(target=config.url, mode=config.mode,
+                          findings=dedupe(vulns), endpoints=discovered_endpoints)
     finally:
         client.close()
 

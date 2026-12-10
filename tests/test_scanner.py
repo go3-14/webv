@@ -1,0 +1,31 @@
+from webv.config import ScanConfig
+from webv.scanner import execute_scan
+
+
+def _page(body: str, cookie: str | None = None):
+    def handler(h):
+        h.send_response(200)
+        h.send_header("Content-Type", "text/html")
+        if cookie:
+            h.send_header("Set-Cookie", cookie)
+        h.end_headers()
+        h.wfile.write(body.encode())
+    return handler
+
+
+def test_passive_checks_run_on_every_crawled_page_and_dedupe(make_server):
+    base = make_server({
+        "/": _page('<html><a href="/account">acct</a></html>'),
+        "/account": _page("<html>acct</html>", cookie="sessionid=abc"),
+    })
+    cfg = ScanConfig(url=base + "/", mode="normal", checks={"headers", "cookies"}, i_have_permission=True)
+    result = execute_scan(cfg)
+    cookie = [f for f in result.findings if f.type == "Insecure Cookie"]
+    assert len(cookie) == 1 and cookie[0].url == base + "/account"
+    csp = [f for f in result.findings if f.type == "Missing Header" and f.key == "Content-Security-Policy"]
+    assert len(csp) == 1 and csp[0].also_seen_on  # seen on both pages, reported once
+
+
+def test_unreachable_target_returns_none():
+    cfg = ScanConfig(url="http://127.0.0.1:9/", mode="fast", i_have_permission=True)
+    assert execute_scan(cfg) is None
