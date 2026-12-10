@@ -1,0 +1,84 @@
+name: "webv scan"
+description: "Scan a web app you own (e.g. a preview/staging deploy) with webv and gate the job on findings."
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  target:
+    description: "URL to scan. Must be a site you own or are authorized to test."
+    required: true
+  i-have-permission:
+    description: "Set to 'true' to confirm you are authorized to scan the target. Required."
+    required: true
+  mode:
+    description: "fast | normal | deep"
+    default: "normal"
+  fail-on:
+    description: "Fail the step if a finding is at or above this severity (none|info|low|medium|high|critical)."
+    default: "high"
+  format:
+    description: "Comma-separated report formats (html, json, sarif, md). md is also added to the job summary."
+    default: "html,sarif,md"
+  output-dir:
+    description: "Directory for the reports."
+    default: "webv-reports"
+  baseline:
+    description: "Optional baseline file of accepted findings."
+    default: ""
+  args:
+    description: "Extra arguments passed to `webv scan` (e.g. --checks xss,sqli --max-pages 50)."
+    default: ""
+  python-version:
+    description: "Python version used to run webv."
+    default: "3.12"
+
+outputs:
+  sarif:
+    description: "Path of the SARIF report (if sarif was in format)."
+    value: ${{ steps.scan.outputs.sarif }}
+  exit-code:
+    description: "webv's exit code (0 clean, 1 findings at/above fail-on, 2 error)."
+    value: ${{ steps.scan.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install webv
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+
+    - name: Run webv
+      id: scan
+      shell: bash
+      env:
+        WEBV_TARGET: ${{ inputs.target }}
+        WEBV_PERMISSION: ${{ inputs.i-have-permission }}
+        WEBV_MODE: ${{ inputs.mode }}
+        WEBV_FAIL_ON: ${{ inputs.fail-on }}
+        WEBV_FORMAT: ${{ inputs.format }}
+        WEBV_OUT: ${{ inputs.output-dir }}
+        WEBV_BASELINE: ${{ inputs.baseline }}
+        WEBV_ARGS: ${{ inputs.args }}
+      run: |
+        if [ "$WEBV_PERMISSION" != "true" ]; then
+          echo "::error::Set i-have-permission: 'true' to confirm you are authorized to scan $WEBV_TARGET"
+          exit 2
+        fi
+        mkdir -p "$WEBV_OUT"
+        extra=()
+        if [ -n "$WEBV_BASELINE" ]; then extra+=(--baseline "$WEBV_BASELINE"); fi
+        set +e
+        # shellcheck disable=SC2086
+        webv scan "$WEBV_TARGET" --i-have-permission --mode "$WEBV_MODE" --fail-on "$WEBV_FAIL_ON" \
+          -f "$WEBV_FORMAT" -o "$WEBV_OUT/webv" "${extra[@]}" $WEBV_ARGS
+        code=$?
+        set -e
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ -f "$WEBV_OUT/webv.sarif" ]; then echo "sarif=$WEBV_OUT/webv.sarif" >> "$GITHUB_OUTPUT"; fi
+        if [ -f "$WEBV_OUT/webv.md" ]; then cat "$WEBV_OUT/webv.md" >> "$GITHUB_STEP_SUMMARY"; fi
+        exit $code
