@@ -18,6 +18,7 @@ from .http_client import WebvClient
 from .knowledge_base import get_info
 from .params import InjectionPoint, discover_injection_points
 from .payloads import load_payloads
+from .progress import Progress
 from .reporters import write_reports
 from .results import ScanResult
 from .scope import Scope
@@ -84,8 +85,11 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         result = ScanResult(target=config.url, mode=config.mode, checks_run=[c.name for c in checks])
         ctx = ScanContext(client=client, config=config, payloads=load_payloads())
         vulns: list[Finding] = []
+        progress = Progress(enabled=config.progress)
+        ctx.progress = progress
         try:
-            _run_phases(ctx, checks, res, result, vulns)
+            with progress:
+                _run_phases(ctx, checks, res, result, vulns)
         except KeyboardInterrupt:
             ctx.cancelled.set()
             result.interrupted = True
@@ -105,6 +109,9 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
     by_kind = {k: [c for c in checks if c.kind == k] for k in ("response", "site", "point")}
     scope = Scope.build(config.url, config.include, config.exclude, config.scope_subdomains,
                         config.default_excludes)
+
+    if ctx.progress is None:
+        ctx.progress = Progress(enabled=False)
 
     def passive(response) -> None:
         for check in by_kind["response"]:
@@ -134,8 +141,12 @@ def _run_phases(ctx: ScanContext, checks: list[CheckSpec], start_response, resul
                 scope = Scope.build(config.url, config.include, list(config.exclude) + robots_excludes,
                                     config.scope_subdomains, config.default_excludes)
         logging.info("Crawling to discover pages and forms...")
+        def on_page(done: int, queued: int, url: str) -> None:
+            ctx.progress.update(f"Crawling: {done}/{config.max_pages} pages · {queued} queued · {url}")
+
         pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
-                      seeds=seeds)
+                      seeds=seeds, on_page=on_page)
+        ctx.progress.clear()
         result.endpoints = [p.url for p in pages if p.url != config.url]
         # Passive checks on every crawled page; site-wide findings (a missing
         # header, a cookie flag) collapse into one finding during dedupe.
@@ -183,10 +194,15 @@ def _fuzz_points(ctx: ScanContext, points: list[InjectionPoint], checks: list[Ch
     pool = ThreadPoolExecutor(max_workers=max(1, ctx.config.concurrency))
     try:
         futures = [pool.submit(work, p) for p in points]
-        for future in as_completed(futures):
+        for done, future in enumerate(as_completed(futures), start=1):
             findings.extend(future.result())
+            if ctx.progress:
+                ctx.progress.update(f"Fuzzing: {done}/{len(points)} injection points · "
+                                    f"{len(findings)} finding(s) so far")
     except KeyboardInterrupt:
         ctx.cancelled.set()
         pool.shutdown(wait=False, cancel_futures=True)
         raise
     pool.shutdown(wait=True)
+    if ctx.progress:
+        ctx.progress.clear()

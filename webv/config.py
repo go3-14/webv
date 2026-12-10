@@ -72,6 +72,7 @@ class ScanConfig:
     verify_tls: bool = True
     timeout: float = 10.0
     retries: int = 2
+    progress: bool = False                        # live status line (interactive terminals)
 
     @property
     def is_fast(self) -> bool:

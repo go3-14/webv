@@ -269,6 +269,7 @@ def main(argv=None) -> int:
             headers=dict(parse_header(h) for h in _as_list(args.header)), cookie=args.cookie,
             user_agent=args.user_agent, proxy=args.proxy, verify_tls=args.verify_tls, timeout=args.timeout,
             retries=max(0, args.retries),
+            progress=not args.quiet and not args.verbose and sys.stderr.isatty(),
         )
         try:
             Scope.build(config.url, config.include, config.exclude)  # validate regexes early

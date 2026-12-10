@@ -137,7 +137,7 @@ def _parse_forms(soup: BeautifulSoup, page_url: str) -> list:
 
 
 def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int = 25,
-          scope: Scope | None = None, seeds: list[str] | None = None) -> list[Page]:
+          scope: Scope | None = None, seeds: list[str] | None = None, on_page=None) -> list[Page]:
     """Breadth-first crawl within `scope` (default: same origin, minus logout/
     delete-style links). Returns every HTML page fetched (including the start
     page), each with its in-scope forms attached. `seeds` (e.g. from
@@ -186,6 +186,8 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
         forms = [f for f in _parse_forms(soup, final_url) if scope.allows(f.action)] if soup else []
         if is_html or not pages:
             pages.append(Page(url=final_url, status_code=res.status_code, html=html, forms=forms, response=res))
+            if on_page:
+                on_page(len(pages), len(queue), final_url)
 
         if depth >= max_depth or soup is None:
             continue

@@ -33,6 +33,7 @@ class ScanContext:
     cache: dict = field(default_factory=dict)
     # Set on Ctrl+C so worker threads stop picking up new work.
     cancelled: threading.Event = field(default_factory=threading.Event)
+    progress: object = None   # webv.progress.Progress, or None
 
 
 @dataclass(frozen=True)
