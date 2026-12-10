@@ -44,6 +44,12 @@ SCAN_KEYS: dict[str, tuple[str, tuple[type, ...]]] = {
     "sitemap": ("use_sitemap", (bool,)),
     "respect_robots": ("respect_robots", (bool,)),
     "read_only": ("read_only", (bool,)),
+    "headers": ("header", (list, dict)),
+    "cookie": ("cookie", (str,)),
+    "user_agent": ("user_agent", (str,)),
+    "proxy": ("proxy", (str,)),
+    "insecure": ("verify_tls", (bool,)),
+    "timeout": ("timeout", (int, float)),
     "explain": ("explain", (bool,)),
     "verbose": ("verbose", (bool,)),
     "quiet": ("quiet", (bool,)),
@@ -118,7 +124,11 @@ def load_scan_defaults(path: Path) -> dict:
         dest, types = SCAN_KEYS[norm]
         if not isinstance(value, types) or (isinstance(value, bool) and bool not in types):
             raise ConfigError(f"{path}: [scan] {key} has the wrong type ({type(value).__name__})")
-        if isinstance(value, list):
+        if norm == "headers":
+            value = [f"{k}: {v}" for k, v in value.items()] if isinstance(value, dict) else [str(v) for v in value]
+        elif norm == "insecure":
+            value = not value  # insecure = true  ->  verify_tls = False
+        elif isinstance(value, list):
             # Regex lists stay lists (a regex may contain commas); others become "a,b".
             value = [str(v) for v in value] if norm in ("include", "exclude") else ",".join(str(v) for v in value)
         if norm in ("fail_on", "mode") and isinstance(value, str):

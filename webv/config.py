@@ -64,6 +64,13 @@ class ScanConfig:
     use_sitemap: bool = True                      # seed the crawl from robots.txt / sitemap.xml
     respect_robots: bool = False                  # treat robots.txt Disallow as out of scope
     read_only: bool = False                       # never submit POST forms (safer on production)
+    # HTTP client
+    headers: dict = field(default_factory=dict)   # extra request headers
+    cookie: str | None = None                     # raw "a=1; b=2"
+    user_agent: str | None = None
+    proxy: str | None = None                      # e.g. http://127.0.0.1:8080 (Burp/ZAP)
+    verify_tls: bool = True
+    timeout: float = 10.0
 
     @property
     def is_fast(self) -> bool:

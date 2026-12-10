@@ -69,7 +69,9 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
     by_kind = {k: [c for c in checks if c.kind == k] for k in ("response", "site", "point")}
     logging.debug("Selected checks: %s", ", ".join(c.name for c in checks))
 
-    client = WebvClient(auth=config.auth, delay=config.delay)
+    client = WebvClient(auth=config.auth, delay=config.delay, timeout=config.timeout, headers=config.headers,
+                        cookie=config.cookie, user_agent=config.user_agent, proxy=config.proxy,
+                        verify_tls=config.verify_tls)
     try:
         res, _ = client.get(config.url)
         if res is None:

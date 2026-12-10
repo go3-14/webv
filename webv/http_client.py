@@ -12,6 +12,7 @@ import time
 
 import httpx
 
+from . import __version__
 from .config import AuthConfig
 
 
@@ -35,12 +36,39 @@ class Transcript:
         }
 
 
+DEFAULT_USER_AGENT = f"webv/{__version__} (+https://github.com/go3-14/webv)"
+
+
+def parse_header(raw: str) -> tuple[str, str]:
+    """'Name: value' -> ('Name', 'value')."""
+    name, sep, value = raw.partition(":")
+    if not sep or not name.strip():
+        raise ValueError(f"Invalid header {raw!r} (expected 'Name: value')")
+    return name.strip(), value.strip()
+
+
+def _cookie_pairs(raw: str):
+    for part in raw.split(";"):
+        if "=" in part:
+            k, v = part.strip().split("=", 1)
+            yield k.strip(), v.strip()
+
+
 class WebvClient:
-    def __init__(self, auth: AuthConfig | None = None, delay: float = 0.0, timeout: float = 10.0):
+    def __init__(self, auth: AuthConfig | None = None, delay: float = 0.0, timeout: float = 10.0,
+                 headers: dict | None = None, cookie: str | None = None, user_agent: str | None = None,
+                 proxy: str | None = None, verify_tls: bool = True):
         self.delay = delay
         self._lock = threading.Lock()
         self._last_request_time = 0.0
-        self.client = httpx.Client(timeout=timeout, follow_redirects=False)
+        self.client = httpx.Client(
+            timeout=timeout, follow_redirects=False, proxy=proxy or None, verify=verify_tls,
+            headers={"User-Agent": user_agent or DEFAULT_USER_AGENT},
+        )
+        for name, value in (headers or {}).items():
+            self.client.headers[name] = value
+        for k, v in _cookie_pairs(cookie or ""):
+            self.client.cookies.set(k, v)
         self.authenticated = False
         if auth:
             self._apply_auth(auth)
@@ -49,10 +77,8 @@ class WebvClient:
         if auth.is_static:
             if auth.cookie:
                 # Accepts "name=value" or a raw Cookie header value.
-                for part in auth.cookie.split(";"):
-                    if "=" in part:
-                        k, v = part.strip().split("=", 1)
-                        self.client.cookies.set(k, v)
+                for k, v in _cookie_pairs(auth.cookie):
+                    self.client.cookies.set(k, v)
             if auth.header_name and auth.header_value:
                 self.client.headers[auth.header_name] = auth.header_value
             self.authenticated = True

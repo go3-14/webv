@@ -17,6 +17,7 @@ from .baseline import (
 from .checks import all_checks, select_checks
 from .config import ScanConfig
 from .findings import Severity
+from .http_client import parse_header
 from .learn import print_quickstart, print_topic
 from .payloads import add_payload, list_payloads
 from .reporters import available_formats, parse_formats
@@ -147,6 +148,15 @@ def build_parser() -> argparse.ArgumentParser:
                          help="Treat robots.txt Disallow rules as out of scope (default: crawl them too)")
     scope_g.add_argument("--read-only", action="store_true",
                          help="Never submit POST forms (only GET requests are fuzzed) — for production targets")
+    http_g = scan_p.add_argument_group("HTTP")
+    http_g.add_argument("-H", "--header", action="append", default=[], metavar="'NAME: VALUE'",
+                        help="Extra request header (repeatable), e.g. -H 'Authorization: Bearer ...'")
+    http_g.add_argument("--cookie", metavar="'A=1; B=2'", help="Cookies to send with every request")
+    http_g.add_argument("--user-agent", help="User-Agent (default identifies webv)")
+    http_g.add_argument("--proxy", metavar="URL", help="Send traffic through a proxy, e.g. http://127.0.0.1:8080")
+    http_g.add_argument("-k", "--insecure", dest="verify_tls", action="store_false",
+                        help="Don't verify TLS certificates (self-signed dev/staging servers)")
+    http_g.add_argument("--timeout", type=float, default=10.0, help="Per-request timeout in seconds (default 10)")
     scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
     scan_p.add_argument("-f", "--format", default="html",
                         help=f"Comma-separated report formats: {', '.join(available_formats())} (default: html)")
@@ -231,6 +241,12 @@ def main(argv=None) -> int:
         except (OSError, ValueError) as e:
             logging.error("Could not load auth file %s: %s", args.auth, e)
             return EXIT_ERROR
+        try:
+            for h in _as_list(args.header):
+                parse_header(h)
+        except ValueError as e:
+            logging.error("%s", e)
+            return EXIT_ERROR
         mode = "fast" if args.fast else "deep" if args.deep else args.mode
         if mode not in ("fast", "normal", "deep"):
             logging.error("Unknown mode %r (fast, normal or deep).", mode)
@@ -245,6 +261,8 @@ def main(argv=None) -> int:
             include=_as_list(args.include), exclude=_as_list(args.exclude),
             scope_subdomains=args.scope_subdomains, default_excludes=args.default_excludes,
             use_sitemap=args.use_sitemap, respect_robots=args.respect_robots, read_only=args.read_only,
+            headers=dict(parse_header(h) for h in _as_list(args.header)), cookie=args.cookie,
+            user_agent=args.user_agent, proxy=args.proxy, verify_tls=args.verify_tls, timeout=args.timeout,
         )
         try:
             Scope.build(config.url, config.include, config.exclude)  # validate regexes early
