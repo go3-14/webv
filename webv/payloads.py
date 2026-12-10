@@ -65,8 +65,20 @@ def add_payload(vtype: str, payload: str, user_path: Path | None = None) -> bool
         logging.error("Unknown type '%s'. Use one of: %s.", vtype, ", ".join(KNOWN_TYPES))
         return False
     path = user_path or user_payload_path()
+    if path.exists():
+        try:
+            ok = isinstance(json.loads(path.read_text(encoding="utf-8")), dict)
+        except (OSError, ValueError):
+            ok = False
+        if not ok:
+            # Writing now would replace every custom payload the file holds.
+            logging.error("Not changing %s: it isn't a readable JSON object. Fix or remove it first.", path)
+            return False
     data = _read_user(path)
     bucket = data.setdefault(vtype, [])
+    if not isinstance(bucket, list):
+        logging.error("Not changing %s: '%s' should be a list of payloads.", path, vtype)
+        return False
     if payload in bucket or payload in builtin_payloads().get(vtype, []):
         logging.info("Payload already present for '%s'.", vtype)
         return True
