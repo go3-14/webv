@@ -25,6 +25,10 @@ class FakeClient:
     def get(self, url, **kw):
         return self.request("GET", url, **kw)
 
+    def send_isolated(self, method, url, headers=None, cookies=None):
+        self.calls.append((method, url, {"headers": headers, "isolated": True}))
+        return self.request(method, url, headers=headers)[0]
+
 
 def test_http_counterpart():
     assert http_counterpart("https://a.test/x?y=1") == "http://a.test/x?y=1"
@@ -57,6 +61,14 @@ def test_http_methods_trace_echo_and_allow_header():
     assert set(findings) == {"TRACE", "allow"}
     assert "PUT" in findings["allow"].detail and findings["allow"].severity == "Info"
     assert not any(m in ("PUT", "DELETE") for m, _, _ in client.calls)  # never sends write methods
+    # TRACE echoes headers into the report, so it must go without session credentials
+    assert any(m == "TRACE" and kw.get("isolated") for m, _, kw in client.calls)
+
+
+def test_https_redirect_probe_sends_no_credentials():
+    client = FakeClient({("GET", "http://a.test/"): httpx.Response(200, text="hello")})
+    check_https_redirect(client, "https://a.test/")
+    assert client.calls[0][2].get("isolated")  # plain http: no cookies or tokens on the wire
 
 
 def test_http_methods_clean_server():

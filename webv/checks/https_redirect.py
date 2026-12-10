@@ -3,7 +3,7 @@
 from urllib.parse import urlsplit, urlunsplit
 
 from ..findings import Finding
-from ..http_client import WebvClient
+from ..http_client import Transcript, WebvClient
 
 
 def http_counterpart(url: str) -> str | None:
@@ -20,7 +20,9 @@ def check_https_redirect(client: WebvClient, url: str) -> list:
     http_url = http_counterpart(url)
     if not http_url:
         return []
-    res, transcript = client.get(http_url, capture=True, follow_redirects=False)
+    # Plain HTTP: anyone on the path can read it, so no session credentials.
+    res = client.send_isolated("GET", http_url)
+    transcript = Transcript(res.request, res) if res is not None else None
     if res is None:
         return []  # nothing listening on :80 is fine
     if res.is_redirect and res.headers.get("Location", "").lower().startswith("https://"):

@@ -6,7 +6,7 @@ whether they work.
 """
 
 from ..findings import Finding
-from ..http_client import WebvClient
+from ..http_client import Transcript, WebvClient
 
 _RISKY = ("PUT", "DELETE", "PATCH", "PROPFIND", "MKCOL", "MOVE", "COPY", "CONNECT")
 
@@ -14,7 +14,10 @@ _RISKY = ("PUT", "DELETE", "PATCH", "PROPFIND", "MKCOL", "MOVE", "COPY", "CONNEC
 def check_http_methods(client: WebvClient, url: str) -> list:
     findings = []
 
-    res, transcript = client.request("TRACE", url, capture=True, headers={"X-Webv-Trace": "wvtrace"})
+    # TRACE echoes the request headers into the body, and that body goes into
+    # the report. Send it without session credentials so none can be echoed.
+    res = client.send_isolated("TRACE", url, headers={"X-Webv-Trace": "wvtrace"})
+    transcript = Transcript(res.request, res) if res is not None else None
     if res is not None and res.status_code == 200 and "x-webv-trace" in res.text.lower():
         findings.append(Finding(
             type="Risky HTTP Methods", url=url, key="TRACE", site_wide=True, cwe=693,
