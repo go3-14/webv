@@ -3,6 +3,7 @@
 import argparse
 import logging
 import sys
+from pathlib import Path
 
 from . import __version__
 from .auth import load_auth, login_test
@@ -13,6 +14,7 @@ from .learn import print_quickstart, print_topic
 from .payloads import add_payload, list_payloads
 from .reporters import available_formats, parse_formats
 from .scanner import run_scan
+from .settings import DEFAULT_CONFIG_NAME, ConfigError, find_config, load_scan_defaults, write_template
 from .summary import print_summary
 
 # Exit codes (stable, for scripts and CI).
@@ -98,7 +100,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command")
 
     scan_p = sub.add_parser("scan", help="Scan a target URL")
-    scan_p.add_argument("target")
+    scan_p.add_argument("target", nargs="?", help="URL to scan (or `target` in webv.toml)")
+    scan_p.add_argument("-c", "--config", help=f"Path to a webv.toml (default: ./{DEFAULT_CONFIG_NAME} if present)")
+    scan_p.add_argument("--mode", choices=["fast", "normal", "deep"], default="normal", help="Scan mode")
     mode_g = scan_p.add_mutually_exclusive_group()
     mode_g.add_argument("--fast", action="store_true", help="Fast mode: baseline checks only, no crawl/external tools")
     mode_g.add_argument("--deep", action="store_true", help="Deep mode: crawl + fuzz every discovered param + Nikto + Nmap")
@@ -132,7 +136,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("checks", help="List every available check")
 
+    init_p = sub.add_parser("init", help=f"Write a starter {DEFAULT_CONFIG_NAME} in the current directory")
+    init_p.add_argument("--force", action="store_true", help="Overwrite an existing file")
+
     sub.add_parser("quickstart", help="Print a guided first-scan walkthrough")
+
+    parser.scan_parser = scan_p  # main() layers webv.toml defaults onto it
 
     login_p = sub.add_parser("login-test", help="Verify an auth.json works before scanning")
     login_p.add_argument("target")
@@ -147,12 +156,29 @@ def main(argv=None) -> int:
             stream.reconfigure(encoding="utf-8")
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "scan":
+        # Re-parse with webv.toml values as defaults, so explicit flags still win.
+        try:
+            cfg_path = find_config(args.config)
+            if cfg_path:
+                parser.scan_parser.set_defaults(**load_scan_defaults(cfg_path))
+                args = parser.parse_args(argv)
+                args.config_path = cfg_path
+        except ConfigError as e:
+            setup_logging()
+            logging.error("%s", e)
+            return EXIT_ERROR
     quiet = getattr(args, "quiet", False)
     if not quiet and args.command in ("scan", "quickstart", None) and sys.stderr.isatty():
         print_banner()
 
     if args.command == "scan":
         setup_logging(verbose=args.verbose, quiet=args.quiet)
+        if getattr(args, "config_path", None):
+            logging.info("Using config %s", args.config_path)
+        if not args.target:
+            logging.error("No target given: pass a URL or set `target` in %s.", DEFAULT_CONFIG_NAME)
+            return EXIT_ERROR
         if not _confirm_authorization(args.i_have_permission):
             logging.error("Authorization not confirmed. Aborting.")
             return EXIT_ERROR
@@ -162,7 +188,10 @@ def main(argv=None) -> int:
         except (OSError, ValueError) as e:
             logging.error("Could not load auth file %s: %s", args.auth, e)
             return EXIT_ERROR
-        mode = "fast" if args.fast else "deep" if args.deep else "normal"
+        mode = "fast" if args.fast else "deep" if args.deep else args.mode
+        if mode not in ("fast", "normal", "deep"):
+            logging.error("Unknown mode %r (fast, normal or deep).", mode)
+            return EXIT_ERROR
         config = ScanConfig(
             url=args.target, mode=mode, verbose=args.verbose, explain=args.explain,
             concurrency=args.concurrency, delay=args.delay, max_depth=args.max_depth,
@@ -197,6 +226,17 @@ def main(argv=None) -> int:
     elif args.command == "learn":
         print_topic(args.topic)
         return 0
+
+    elif args.command == "init":
+        setup_logging()
+        path = Path.cwd() / DEFAULT_CONFIG_NAME
+        try:
+            write_template(path, force=args.force)
+        except ConfigError as e:
+            logging.error("%s", e)
+            return EXIT_ERROR
+        print(f"Wrote {path}. Edit `target`, then run: webv scan")
+        return EXIT_OK
 
     elif args.command == "checks":
         print_checks()
