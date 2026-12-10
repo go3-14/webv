@@ -12,6 +12,7 @@ from .baseline import apply_baseline
 from .checks import CheckSpec, ScanContext, select_checks
 from .config import ScanConfig
 from .crawler import crawl
+from .discovery import discover_seeds
 from .findings import Finding, dedupe
 from .http_client import WebvClient
 from .knowledge_base import get_info
@@ -104,8 +105,17 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
             points = [_base_point(config.url, "q"), _base_point(config.url, "id")]
         else:
             max_depth = config.max_depth if config.is_deep else 1
+            seeds: list[str] = []
+            if config.use_sitemap or config.respect_robots:
+                seeds, robots_excludes = discover_seeds(client, config.url, config.respect_robots)
+                if not config.use_sitemap:
+                    seeds = []
+                if robots_excludes:
+                    scope = Scope.build(config.url, config.include, list(config.exclude) + robots_excludes,
+                                        config.scope_subdomains, config.default_excludes)
             logging.info("Crawling to discover pages and forms...")
-            pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope)
+            pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope,
+                          seeds=seeds)
             discovered_endpoints = [p.url for p in pages if p.url != config.url]
             # Passive checks on every crawled page; site-wide findings (a missing
             # header, a cookie flag) collapse into one finding during dedupe.

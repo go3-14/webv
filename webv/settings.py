@@ -41,6 +41,8 @@ SCAN_KEYS: dict[str, tuple[str, tuple[type, ...]]] = {
     "exclude": ("exclude", (str, list)),
     "scope_subdomains": ("scope_subdomains", (bool,)),
     "default_excludes": ("default_excludes", (bool,)),
+    "sitemap": ("use_sitemap", (bool,)),
+    "respect_robots": ("respect_robots", (bool,)),
     "explain": ("explain", (bool,)),
     "verbose": ("verbose", (bool,)),
     "quiet": ("quiet", (bool,)),

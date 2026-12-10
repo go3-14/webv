@@ -141,6 +141,10 @@ def build_parser() -> argparse.ArgumentParser:
                          help="Also crawl subdomains of the target host")
     scope_g.add_argument("--no-default-excludes", dest="default_excludes", action="store_false",
                          help="Also follow logout/delete/remove-style links (skipped by default)")
+    scope_g.add_argument("--no-sitemap", dest="use_sitemap", action="store_false",
+                         help="Don't seed the crawl from robots.txt / sitemap.xml")
+    scope_g.add_argument("--respect-robots", action="store_true",
+                         help="Treat robots.txt Disallow rules as out of scope (default: crawl them too)")
     scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
     scan_p.add_argument("-f", "--format", default="html",
                         help=f"Comma-separated report formats: {', '.join(available_formats())} (default: html)")
@@ -238,6 +242,7 @@ def main(argv=None) -> int:
             output=args.output,
             include=_as_list(args.include), exclude=_as_list(args.exclude),
             scope_subdomains=args.scope_subdomains, default_excludes=args.default_excludes,
+            use_sitemap=args.use_sitemap, respect_robots=args.respect_robots,
         )
         try:
             Scope.build(config.url, config.include, config.exclude)  # validate regexes early

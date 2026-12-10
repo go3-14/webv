@@ -61,6 +61,8 @@ class ScanConfig:
     exclude: list = field(default_factory=list)   # regexes that take a URL out of scope
     scope_subdomains: bool = False
     default_excludes: bool = True                 # skip logout/delete-style links
+    use_sitemap: bool = True                      # seed the crawl from robots.txt / sitemap.xml
+    respect_robots: bool = False                  # treat robots.txt Disallow as out of scope
 
     @property
     def is_fast(self) -> bool:
