@@ -294,6 +294,14 @@ VULN_INFO = {
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "webv lab (the 'secret in JavaScript' challenge); GitHub's secret scanning docs explain each token format.",
     },
+    "Exposed Source Map": {
+        "description": "The .map file for a production JavaScript bundle is publicly downloadable.",
+        "risk": "A source map rebuilds your original, un-minified source tree: comments, internal API routes, feature flags, business logic and sometimes hard-coded secrets. It turns reverse-engineering your front-end from hours into seconds.",
+        "fix": "Don't deploy .map files to the public web server (e.g. build with sourcemap: false / 'hidden-source-map', or upload maps only to your error tracker such as Sentry), or block *.map at the CDN.",
+        "how_detected": "For each same-origin script, webv followed its sourceMappingURL comment or SourceMap header (or tried <script>.js.map) and confirmed the response is a real source map: JSON with version, sources and mappings. Maps that include sourcesContent are rated higher.",
+        "owasp_category": "A05:2021 — Security Misconfiguration",
+        "practice_target": "webv lab (the 'source map' challenge); open DevTools → Sources on any site that ships maps to see the rebuilt tree.",
+    },
 }
 
 

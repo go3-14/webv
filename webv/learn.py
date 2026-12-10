@@ -47,6 +47,8 @@ _TOPIC_ALIASES = {
     "host-header": "Host Header Injection",
     "secrets": "Exposed Secret",
     "api-keys": "Exposed Secret",
+    "source-maps": "Exposed Source Map",
+    "sourcemaps": "Exposed Source Map",
 }
 
 QUICKSTART = """

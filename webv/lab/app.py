@@ -80,6 +80,9 @@ CHALLENGES: list[Challenge] = [
               "The X-Powered-By header tells attackers exactly which software version to look up."),
     Challenge("secret-in-js", "Secret key in the JavaScript bundle", "secrets", "/static/app.js", "Exposed Secret",
               None, "Open /static/app.js — a payment provider's *secret* key ships to every visitor's browser."),
+    Challenge("source-map", "Source map shipped to production", "source-maps", "/static/app.js.map",
+              "Exposed Source Map", None,
+              "The bundle ends with a sourceMappingURL comment — open the .map and read the original source."),
     Challenge("headers", "Missing security headers", "headers", "/", "Missing Header", None,
               "No Content-Security-Policy, X-Content-Type-Options or Referrer-Policy on any page."),
 ]
@@ -99,7 +102,11 @@ _TEMPLATE_RE = re.compile(r"(\{\{|\$\{|<%=|#\{|@\()\s*(\d+)\s*\*\s*(\d+)\s*(\}\}
 # never contains a string that looks like a live key.
 _FAKE_STRIPE_KEY = "sk" + "_live_" + "51LabOnlyNotARealKey0webvPractice"
 _APP_JS = ("// shop front-end\nconst config = {\n  apiBase: '/api',\n"
-           f"  stripeKey: '{_FAKE_STRIPE_KEY}',  // oops: the secret key, not the publishable one\n}};\n")
+           f"  stripeKey: '{_FAKE_STRIPE_KEY}',  // oops: the secret key, not the publishable one\n}};\n"
+           "//# sourceMappingURL=app.js.map\n")
+_APP_JS_MAP = ('{"version": 3, "file": "app.js", "sources": ["src/config.ts", "src/admin/internalRoutes.ts"], '
+               '"sourcesContent": ["export const config = { apiBase: \'/api\' };", '
+               '"// TODO remove before launch: /api/admin/export-all-users"], "names": [], "mappings": "AAAA"}')
 
 _ENV_FILE = ("APP_ENV=production\nAPP_KEY=base64:bGFiLW9ubHktbm90LWEtcmVhbC1rZXk=\n"
              "DB_PASSWORD=hunter2-lab-only\nSTRIPE_SECRET=lab-placeholder-not-a-real-key\n")
@@ -254,6 +261,9 @@ class LabHandler(http.server.BaseHTTPRequestHandler):
     def app_js(self, p):
         self._send(_APP_JS, ctype="application/javascript")
 
+    def app_js_map(self, p):
+        self._send(_APP_JS_MAP, ctype="application/json")
+
     def jquery(self, p):
         self._send("/*! jQuery v1.12.4 | (c) jQuery Foundation | jquery.org/license */\n", ctype="application/javascript")
 
@@ -277,6 +287,7 @@ ROUTES = {
     "/.env": LabHandler.env,
     "/static/jquery-1.12.4.min.js": LabHandler.jquery,
     "/static/app.js": LabHandler.app_js,
+    "/static/app.js.map": LabHandler.app_js_map,
 }
 
 
