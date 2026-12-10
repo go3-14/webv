@@ -23,6 +23,8 @@ def print_summary(result: ScanResult, stream=None) -> None:
     out.append(c(f"webv — {result.target}", _BOLD))
     risk = result.overall_risk
     duration = f" in {result.duration_seconds:.1f}s" if result.duration_seconds is not None else ""
+    if result.request_stats.get("requests"):
+        duration += f", {result.request_stats['requests']} requests"
     out.append(f"Overall risk: {c(risk, _COLOR.get(risk, ''))}  ({len(findings)} finding(s){duration})")
     out.append("  ".join(c(f"{sev}: {n}", _COLOR[sev]) for sev, n in counts.items()))
     suppressed = len(result.findings) - len(findings)

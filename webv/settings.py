@@ -50,6 +50,8 @@ SCAN_KEYS: dict[str, tuple[str, tuple[type, ...]]] = {
     "proxy": ("proxy", (str,)),
     "insecure": ("verify_tls", (bool,)),
     "timeout": ("timeout", (int, float)),
+    "retries": ("retries", (int,)),
+    "rate": ("rate", (int, float)),
     "explain": ("explain", (bool,)),
     "verbose": ("verbose", (bool,)),
     "quiet": ("quiet", (bool,)),

@@ -71,7 +71,7 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
 
     client = WebvClient(auth=config.auth, delay=config.delay, timeout=config.timeout, headers=config.headers,
                         cookie=config.cookie, user_agent=config.user_agent, proxy=config.proxy,
-                        verify_tls=config.verify_tls)
+                        verify_tls=config.verify_tls, retries=config.retries)
     try:
         res, _ = client.get(config.url)
         if res is None:
@@ -151,6 +151,7 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         result.findings = dedupe(vulns)
         result.endpoints = discovered_endpoints
         result.finished_at = datetime.now(timezone.utc)
+        result.request_stats = dict(client.stats)
         return result
     finally:
         client.close()

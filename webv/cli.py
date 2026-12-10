@@ -130,7 +130,9 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--auth", help="Path to an auth.json for authenticated scanning")
     scan_p.add_argument("--enable-idor", action="store_true", help="Also run the (conservative, auth-required) IDOR heuristic")
     scan_p.add_argument("--concurrency", type=int, default=5)
-    scan_p.add_argument("--delay", type=float, default=0.0, help="Seconds to wait between requests (politeness)")
+    rate_g = scan_p.add_mutually_exclusive_group()
+    rate_g.add_argument("--rate", type=float, metavar="N", help="Max requests per second (politeness)")
+    rate_g.add_argument("--delay", type=float, default=0.0, help="Seconds to wait between requests (same as 1/--rate)")
     scan_p.add_argument("--max-depth", type=int, default=2)
     scan_p.add_argument("--max-pages", type=int, default=25)
     scope_g = scan_p.add_argument_group("scope")
@@ -156,6 +158,8 @@ def build_parser() -> argparse.ArgumentParser:
     http_g.add_argument("--proxy", metavar="URL", help="Send traffic through a proxy, e.g. http://127.0.0.1:8080")
     http_g.add_argument("-k", "--insecure", dest="verify_tls", action="store_false",
                         help="Don't verify TLS certificates (self-signed dev/staging servers)")
+    http_g.add_argument("--retries", type=int, default=2,
+                        help="Retries for network errors and HTTP 429/503 (honours Retry-After; default 2)")
     http_g.add_argument("--timeout", type=float, default=10.0, help="Per-request timeout in seconds (default 10)")
     scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
     scan_p.add_argument("-f", "--format", default="html",
@@ -253,7 +257,7 @@ def main(argv=None) -> int:
             return EXIT_ERROR
         config = ScanConfig(
             url=args.target, mode=mode, verbose=args.verbose, explain=args.explain,
-            concurrency=args.concurrency, delay=args.delay, max_depth=args.max_depth,
+            concurrency=args.concurrency, delay=(1.0 / args.rate) if args.rate else args.delay, max_depth=args.max_depth,
             max_pages=args.max_pages, enable_idor=args.enable_idor, auth=auth,
             i_have_permission=args.i_have_permission,
             checks=_csv_set(args.checks), skip_checks=_csv_set(args.skip_checks),
@@ -263,6 +267,7 @@ def main(argv=None) -> int:
             use_sitemap=args.use_sitemap, respect_robots=args.respect_robots, read_only=args.read_only,
             headers=dict(parse_header(h) for h in _as_list(args.header)), cookie=args.cookie,
             user_agent=args.user_agent, proxy=args.proxy, verify_tls=args.verify_tls, timeout=args.timeout,
+            retries=max(0, args.retries),
         )
         try:
             Scope.build(config.url, config.include, config.exclude)  # validate regexes early

@@ -71,6 +71,7 @@ class ScanConfig:
     proxy: str | None = None                      # e.g. http://127.0.0.1:8080 (Burp/ZAP)
     verify_tls: bool = True
     timeout: float = 10.0
+    retries: int = 2
 
     @property
     def is_fast(self) -> bool:

@@ -30,6 +30,7 @@ def to_json_dict(result: ScanResult, include_lessons: bool = True) -> dict:
         "overall_risk": result.overall_risk,
         "counts": result.counts(),
         "checks_run": result.checks_run,
+        "requests": result.request_stats,
         "endpoints": result.endpoints,
         "findings": findings,
     }

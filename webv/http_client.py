@@ -36,6 +36,10 @@ class Transcript:
         }
 
 
+RETRY_STATUSES = {429, 503}
+BACKOFF_BASE = 0.5
+MAX_RETRY_AFTER = 30.0
+
 DEFAULT_USER_AGENT = f"webv/{__version__} (+https://github.com/go3-14/webv)"
 
 
@@ -57,7 +61,7 @@ def _cookie_pairs(raw: str):
 class WebvClient:
     def __init__(self, auth: AuthConfig | None = None, delay: float = 0.0, timeout: float = 10.0,
                  headers: dict | None = None, cookie: str | None = None, user_agent: str | None = None,
-                 proxy: str | None = None, verify_tls: bool = True):
+                 proxy: str | None = None, verify_tls: bool = True, retries: int = 2):
         self.delay = delay
         self._lock = threading.Lock()
         self._last_request_time = 0.0
@@ -69,6 +73,8 @@ class WebvClient:
             self.client.headers[name] = value
         for k, v in _cookie_pairs(cookie or ""):
             self.client.cookies.set(k, v)
+        self.retries = retries
+        self.stats = {"requests": 0, "errors": 0, "throttled": 0}
         self.authenticated = False
         if auth:
             self._apply_auth(auth)
@@ -115,16 +121,41 @@ class WebvClient:
                 time.sleep(wait)
             self._last_request_time = time.monotonic()
 
+    def _retry_wait(self, res: httpx.Response, attempt: int) -> float:
+        retry_after = res.headers.get("Retry-After", "")
+        if retry_after.isdigit():
+            return min(float(retry_after), MAX_RETRY_AFTER)
+        return min(BACKOFF_BASE * (2 ** attempt), MAX_RETRY_AFTER)
+
     def request(self, method: str, url: str, capture: bool = False, follow_redirects: bool = True, **kwargs):
-        self._throttle()
-        try:
-            req = self.client.build_request(method, url, **kwargs)
-            res = self.client.send(req, follow_redirects=follow_redirects)
+        """Send one request. Network errors and 429/503 responses are retried
+        (up to self.retries, with backoff / Retry-After). Returns
+        (response, transcript) or (None, None) if the request ultimately failed."""
+        for attempt in range(self.retries + 1):
+            self._throttle()
+            try:
+                req = self.client.build_request(method, url, **kwargs)
+                res = self.client.send(req, follow_redirects=follow_redirects)
+            except httpx.RequestError as e:
+                with self._lock:
+                    self.stats["errors"] += 1
+                logging.debug("Request failed (attempt %d): %s %s -> %s", attempt + 1, method, url, e)
+                if attempt < self.retries and not isinstance(e, httpx.UnsupportedProtocol):
+                    time.sleep(BACKOFF_BASE * (2 ** attempt))
+                    continue
+                return None, None
+            with self._lock:
+                self.stats["requests"] += 1
+            if res.status_code in RETRY_STATUSES and attempt < self.retries:
+                wait = self._retry_wait(res, attempt)
+                logging.info("HTTP %d from %s — backing off %.1fs.", res.status_code, url, wait)
+                with self._lock:
+                    self.stats["throttled"] += 1
+                time.sleep(wait)
+                continue
             transcript = Transcript(req, res) if capture else None
             return res, transcript
-        except httpx.RequestError as e:
-            logging.debug("Request failed: %s %s -> %s", method, url, e)
-            return None, None
+        return None, None
 
     def get(self, url: str, capture: bool = False, **kwargs):
         return self.request("GET", url, capture=capture, **kwargs)

@@ -21,6 +21,7 @@ class ScanResult:
     interrupted: bool = False
     tool_version: str = __version__
     report_paths: list = field(default_factory=list)
+    request_stats: dict = field(default_factory=dict)
 
     @property
     def active_findings(self) -> list[Finding]:
