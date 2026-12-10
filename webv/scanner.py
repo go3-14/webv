@@ -6,7 +6,7 @@ the report writer.
 import logging
 import textwrap
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
 from .checks import CheckSpec, ScanContext, select_checks
 from .config import ScanConfig
@@ -16,7 +16,8 @@ from .http_client import WebvClient
 from .knowledge_base import get_info
 from .params import InjectionPoint, discover_injection_points
 from .payloads import load_payloads
-from .report import generate_report
+from .reporters import write_reports
+from .results import ScanResult
 
 
 def _base_point(url: str, param: str) -> InjectionPoint:
@@ -41,25 +42,16 @@ def _safe_run(check: CheckSpec, *args) -> list[Finding]:
         return []
 
 
-@dataclass
-class ScanResult:
-    target: str
-    mode: str
-    findings: list[Finding] = field(default_factory=list)
-    endpoints: list[str] = field(default_factory=list)
-
-
-def run_scan(config: ScanConfig) -> str | None:
-    """Scan and write the HTML report. Returns the report path, or None if
-    the target couldn't be scanned."""
+def run_scan(config: ScanConfig) -> ScanResult | None:
+    """Scan and write the configured reports. Returns the ScanResult (with the
+    written report paths in `result.report_paths`), or None if the target
+    couldn't be scanned."""
     result = execute_scan(config)
     if result is None:
         return None
-    report_path = generate_report(result.findings, result.target, result.mode.upper(), result.endpoints,
-                                  output=config.output)
-    logging.info("Scan complete. %d finding(s) found.", len(result.findings))
-    logging.info("Report saved: %s", report_path)
-    return report_path
+    logging.info("Scan complete. %d finding(s) found.", len(result.active_findings))
+    result.report_paths = write_reports(result, config.formats, config.output)
+    return result
 
 
 def execute_scan(config: ScanConfig) -> ScanResult | None:
@@ -80,6 +72,7 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         if config.auth and not client.authenticated:
             logging.warning("Auth was configured but did not succeed — scanning unauthenticated.")
 
+        result = ScanResult(target=config.url, mode=config.mode, checks_run=[c.name for c in checks])
         ctx = ScanContext(client=client, config=config, payloads=load_payloads())
         vulns: list[Finding] = []
 
@@ -130,8 +123,10 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
             logging.info("Fuzzing %d injection point(s)...", len(points))
             vulns.extend(_fuzz_points(ctx, points, point_checks))
 
-        return ScanResult(target=config.url, mode=config.mode,
-                          findings=dedupe(vulns), endpoints=discovered_endpoints)
+        result.findings = dedupe(vulns)
+        result.endpoints = discovered_endpoints
+        result.finished_at = datetime.now(timezone.utc)
+        return result
     finally:
         client.close()
 

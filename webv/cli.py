@@ -153,8 +153,8 @@ def main(argv=None) -> int:
         except ValueError as e:
             logging.error("%s", e)
             return EXIT_ERROR
-        report = run_scan(config)
-        return EXIT_OK if report else EXIT_ERROR
+        result = run_scan(config)
+        return EXIT_OK if result else EXIT_ERROR
 
     elif args.command == "add":
         setup_logging()

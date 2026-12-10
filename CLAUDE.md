@@ -27,7 +27,7 @@ Scans write `report_<timestamp>.html` to the current directory (gitignored). `au
 
 ## Architecture
 
-The flow is `main.py` → `webv/cli.py` (argparse, authorization prompt, builds a `ScanConfig`) → `webv/scanner.run_scan()` → `webv/report.generate_report()`.
+The flow is `main.py` → `webv/cli.py` (argparse, authorization prompt, builds a `ScanConfig`) → `webv/scanner.run_scan()` → `webv/reporters.write_reports()`.
 
 - **`ScanConfig` / `AuthConfig`** (`config.py`) hold every setting. `mode` is `fast | normal | deep`. `check_enabled(name)` controls individual checks. `checks`, `explain` and `use_playwright` exist on the config, but `cli.py` doesn't set `checks` or `use_playwright`, and `scanner.py` doesn't read `explain`.
 - **`WebvClient`** (`http_client.py`) is the single shared `httpx` session that all checks use. It applies auth once (a static cookie/header, or a form-login POST checked with `success_indicator`), throttles requests by `delay` with a thread-safe lock, and returns `(response, transcript)`. On a network error it returns `(None, None)` instead of raising, so callers must handle `None`. Pass `capture=True` to get a `Transcript` for the report.
@@ -43,7 +43,7 @@ The flow is `main.py` → `webv/cli.py` (argparse, authorization prompt, builds 
 - **Finding `type` is a key into `knowledge_base.VULN_INFO`.** The report enriches each finding with `get_info(type)` (description/risk/fix/how_detected/owasp_category/practice_target), and `learn.py` reads the same dict through `_TOPIC_ALIASES`. To add a new check, write the module, wire it into `scanner.py`, add a matching `VULN_INFO` entry, and optionally add a `learn` alias.
 - **Payloads**: built-ins ship as package data in `webv/data/payloads.json`; `webv add` writes to a per-user override (`~/.config/webv/payloads.json` or `$WEBV_PAYLOADS`) that `payloads.load_payloads()` merges on top. The XSS check probes the reflection context with a random marker first (body, attribute or script), then shapes the payload for that context.
 - **External tools** (`webv/external/`): `dependencies.check_external_tools()` detects nikto/nmap and the scan skips them cleanly if they're missing. Playwright is optional.
-- **Report** (`report.py`): a single inline Jinja2 template with autoescape on. Keep it autoescaped, because findings contain attacker payloads.
+- **Reports** (`webv/reporters/`): one `ScanResult -> str` renderer per format, registered in `REPORTERS`. The HTML one is an inline Jinja2 template with autoescape on. Keep it autoescaped, because findings contain attacker payloads.
 
 ## Conventions and constraints
 

@@ -4,13 +4,13 @@ attacker-controlled strings (XSS/SQLi payloads, exposed file paths) that must
 never render as live HTML in the report itself.
 """
 
-from datetime import datetime
-from pathlib import Path
+from datetime import datetime, timezone
 
 from jinja2 import Environment
 
-from .findings import Finding, Severity, sort_findings
-from .knowledge_base import get_info
+from ..findings import sort_findings
+from ..knowledge_base import get_info
+from ..results import ScanResult
 
 _ENV = Environment(autoescape=True)
 
@@ -121,45 +121,19 @@ HTTP {{ v.transcript.status_code }}
 """)
 
 
-def overall_risk(vulns: list[Finding]) -> str:
-    if not vulns:
-        return "None"
-    return str(max(f.severity for f in vulns))
-
-
-def resolve_output_path(output: str | None, extension: str = "html") -> Path:
-    """`output` may be None (cwd), a directory, or a file path."""
-    default_name = f"report_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{extension}"
-    if not output:
-        return Path(default_name)
-    path = Path(output).expanduser()
-    if path.is_dir() or output.endswith(("/", "\\")):
-        return path / default_name
-    return path
-
-
-def generate_report(vulns: list[Finding], url: str, mode: str, endpoints: list, output: str | None = None) -> str:
-    vulns = sort_findings(vulns)
-    high = sum(1 for v in vulns if v.severity >= Severity.HIGH)
-    medium = sum(1 for v in vulns if v.severity == Severity.MEDIUM)
-    low = sum(1 for v in vulns if v.severity <= Severity.LOW)
-
-    enriched = [{**v.to_dict(), "info": get_info(v.type)} for v in vulns]
-
-    path = resolve_output_path(output, "html")
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    html = _TEMPLATE.render(
-        url=url,
-        mode=mode,
-        generated_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-        risk=overall_risk(vulns),
-        high_count=high,
-        medium_count=medium,
-        low_count=low,
-        endpoints=endpoints,
-        vulns=enriched,
+def render_html(result: ScanResult) -> str:
+    findings = sort_findings(result.active_findings)
+    counts = result.counts()
+    return _TEMPLATE.render(
+        url=result.target,
+        mode=result.mode.upper(),
+        generated_at=(result.finished_at or datetime.now(timezone.utc)).astimezone().strftime("%Y-%m-%d %H:%M:%S"),
+        risk=result.overall_risk,
+        high_count=counts["Critical"] + counts["High"],
+        medium_count=counts["Medium"],
+        low_count=counts["Low"] + counts["Info"],
+        endpoints=result.endpoints,
+        vulns=[{**f.to_dict(), "info": get_info(f.type)} for f in findings],
+        suppressed_count=len(result.findings) - len(findings),
+        version=result.tool_version,
     )
-
-    path.write_text(html, encoding="utf-8")
-    return str(path)

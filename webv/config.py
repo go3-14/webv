@@ -55,6 +55,7 @@ class ScanConfig:
     auth: AuthConfig | None = None
     i_have_permission: bool = False
     output: str | None = None  # report file or directory
+    formats: list = field(default_factory=lambda: ["html"])
 
     @property
     def is_fast(self) -> bool:
