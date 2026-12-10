@@ -29,6 +29,7 @@ _TOPIC_ALIASES = {
     "passwords": "Insecure Password Form",
     "tls": "Weak TLS Protocol",
     "ssl": "Invalid SSL Certificate",
+    "https-redirect": "No HTTP to HTTPS Redirect",
 }
 
 QUICKSTART = """

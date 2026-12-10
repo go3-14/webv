@@ -219,6 +219,14 @@ VULN_INFO = {
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "SSL Labs Server Test — https://www.ssllabs.com/ssltest/ (grades any public HTTPS server)",
     },
+    "No HTTP to HTTPS Redirect": {
+        "description": "The site supports HTTPS, but its plain-HTTP address serves content instead of redirecting to HTTPS.",
+        "risk": "Users who type the bare domain or follow an old http:// link browse unencrypted, where an attacker on the network can read or rewrite the page (and then keep them off HTTPS entirely).",
+        "fix": "Answer every http:// request with a 301 redirect to the same https:// URL, and add an HSTS header so browsers go straight to HTTPS next time.",
+        "how_detected": "For an https:// target on the default port, webv requested the same URL over http:// without following redirects and checked that the answer is a redirect to an https:// location.",
+        "owasp_category": "A02:2021 — Cryptographic Failures",
+        "practice_target": "Mozilla Observatory — https://developer.mozilla.org/en-US/observatory (checks redirection and HSTS together)",
+    },
 }
 
 

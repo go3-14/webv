@@ -55,6 +55,7 @@ def _registry() -> list[CheckSpec]:
     from .exposed_files import check_exposed_files
     from .headers import check_headers
     from .hsts import check_hsts
+    from .https_redirect import check_https_redirect
     from .idor import check_idor_point
     from .info_disclosure import check_info_disclosure
     from .mixed_content import check_mixed_content
@@ -103,6 +104,8 @@ def _registry() -> list[CheckSpec]:
                   "Nikto web server scan (if installed)", modes=frozenset({"normal", "deep"})),
         CheckSpec("nmap", "site", lambda ctx: nmap_check(ctx.config.url),
                   "Nmap fast port scan (if installed)", modes=frozenset({"deep"})),
+        CheckSpec("https_redirect", "site", lambda ctx: check_https_redirect(ctx.client, ctx.config.url),
+                  "Plain-HTTP version redirects to HTTPS", topic="No HTTP to HTTPS Redirect"),
         # --- per injection point ---
         CheckSpec("xss", "point", lambda ctx, p: check_xss_point(ctx.client, p, ctx.payloads.get("xss", [])),
                   "Context-aware reflected XSS", topic="XSS"),
