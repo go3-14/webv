@@ -37,6 +37,10 @@ SCAN_KEYS: dict[str, tuple[str, tuple[type, ...]]] = {
     "max_depth": ("max_depth", (int,)),
     "max_pages": ("max_pages", (int,)),
     "baseline": ("baseline", (str,)),
+    "include": ("include", (str, list)),
+    "exclude": ("exclude", (str, list)),
+    "scope_subdomains": ("scope_subdomains", (bool,)),
+    "default_excludes": ("default_excludes", (bool,)),
     "explain": ("explain", (bool,)),
     "verbose": ("verbose", (bool,)),
     "quiet": ("quiet", (bool,)),
@@ -112,7 +116,8 @@ def load_scan_defaults(path: Path) -> dict:
         if not isinstance(value, types) or (isinstance(value, bool) and bool not in types):
             raise ConfigError(f"{path}: [scan] {key} has the wrong type ({type(value).__name__})")
         if isinstance(value, list):
-            value = ",".join(str(v) for v in value)
+            # Regex lists stay lists (a regex may contain commas); others become "a,b".
+            value = [str(v) for v in value] if norm in ("include", "exclude") else ",".join(str(v) for v in value)
         if norm in ("fail_on", "mode") and isinstance(value, str):
             value = value.lower()
         if norm == "output" or norm == "auth" or norm == "baseline":

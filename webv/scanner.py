@@ -19,6 +19,7 @@ from .params import InjectionPoint, discover_injection_points
 from .payloads import load_payloads
 from .reporters import write_reports
 from .results import ScanResult
+from .scope import Scope
 
 
 def _base_point(url: str, param: str) -> InjectionPoint:
@@ -77,6 +78,8 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         if config.auth and not client.authenticated:
             logging.warning("Auth was configured but did not succeed — scanning unauthenticated.")
 
+        scope = Scope.build(config.url, config.include, config.exclude, config.scope_subdomains,
+                            config.default_excludes)
         result = ScanResult(target=config.url, mode=config.mode, checks_run=[c.name for c in checks])
         ctx = ScanContext(client=client, config=config, payloads=load_payloads())
         vulns: list[Finding] = []
@@ -102,7 +105,7 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
         else:
             max_depth = config.max_depth if config.is_deep else 1
             logging.info("Crawling to discover pages and forms...")
-            pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages)
+            pages = crawl(client, config.url, max_depth=max_depth, max_pages=config.max_pages, scope=scope)
             discovered_endpoints = [p.url for p in pages if p.url != config.url]
             # Passive checks on every crawled page; site-wide findings (a missing
             # header, a cookie flag) collapse into one finding during dedupe.
@@ -111,7 +114,7 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
                     passive(page.response)
             if not pages:
                 passive(res)
-            points = discover_injection_points(pages)
+            points = [p for p in discover_injection_points(pages) if scope.allows(p.url)]
             if not points:
                 # Nothing discovered dynamically — fall back to the classic baseline.
                 points = [_base_point(config.url, "q"), _base_point(config.url, "id")]

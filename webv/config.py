@@ -57,6 +57,10 @@ class ScanConfig:
     output: str | None = None  # report file or directory
     formats: list = field(default_factory=lambda: ["html"])
     baseline: dict | None = None  # fingerprint -> accepted entry
+    include: list = field(default_factory=list)   # regexes a URL must match (any)
+    exclude: list = field(default_factory=list)   # regexes that take a URL out of scope
+    scope_subdomains: bool = False
+    default_excludes: bool = True                 # skip logout/delete-style links
 
     @property
     def is_fast(self) -> bool:

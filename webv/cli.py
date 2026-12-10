@@ -21,6 +21,7 @@ from .learn import print_quickstart, print_topic
 from .payloads import add_payload, list_payloads
 from .reporters import available_formats, parse_formats
 from .scanner import run_scan
+from .scope import Scope
 from .settings import DEFAULT_CONFIG_NAME, ConfigError, find_config, load_scan_defaults, write_template
 from .summary import print_summary
 
@@ -82,6 +83,15 @@ def _confirm_authorization(skip_prompt: bool) -> bool:
     return answer in ("y", "yes")
 
 
+def _as_list(value) -> list:
+    """argparse append-lists, or a comma/list value coming from webv.toml."""
+    if not value:
+        return []
+    if isinstance(value, str):
+        return [value]
+    return list(value)
+
+
 def _csv_set(value: str | None) -> set | None:
     if not value:
         return None
@@ -122,6 +132,15 @@ def build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--delay", type=float, default=0.0, help="Seconds to wait between requests (politeness)")
     scan_p.add_argument("--max-depth", type=int, default=2)
     scan_p.add_argument("--max-pages", type=int, default=25)
+    scope_g = scan_p.add_argument_group("scope")
+    scope_g.add_argument("--include", action="append", default=[], metavar="REGEX",
+                         help="Only crawl/test URLs matching this regex (repeatable)")
+    scope_g.add_argument("--exclude", action="append", default=[], metavar="REGEX",
+                         help="Never crawl/test URLs matching this regex (repeatable)")
+    scope_g.add_argument("--scope-subdomains", action="store_true",
+                         help="Also crawl subdomains of the target host")
+    scope_g.add_argument("--no-default-excludes", dest="default_excludes", action="store_false",
+                         help="Also follow logout/delete/remove-style links (skipped by default)")
     scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
     scan_p.add_argument("-f", "--format", default="html",
                         help=f"Comma-separated report formats: {', '.join(available_formats())} (default: html)")
@@ -217,8 +236,11 @@ def main(argv=None) -> int:
             i_have_permission=args.i_have_permission,
             checks=_csv_set(args.checks), skip_checks=_csv_set(args.skip_checks),
             output=args.output,
+            include=_as_list(args.include), exclude=_as_list(args.exclude),
+            scope_subdomains=args.scope_subdomains, default_excludes=args.default_excludes,
         )
         try:
+            Scope.build(config.url, config.include, config.exclude)  # validate regexes early
             select_checks(mode, only=config.checks, skip=config.skip_checks)
             config.formats = parse_formats(args.format)
             if args.output == "-" and len(config.formats) != 1:

@@ -10,11 +10,12 @@ import logging
 import re
 from collections import deque
 from dataclasses import dataclass, field
-from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
 from .http_client import WebvClient
+from .scope import Scope
 
 
 @dataclass
@@ -50,13 +51,6 @@ class Form:
 _JS_FETCH_RE = re.compile(r"""(?:fetch|axios\.(?:get|post))\(\s*['"]([^'"]+)['"]""")
 
 
-# Links that look like they end the session or change/destroy data. Following
-# them while crawling would log an authenticated scan out (or worse).
-DEFAULT_EXCLUDE = re.compile(
-    r"log-?out|sign-?out|log_off|/exit\b|/delete|/remove|/destroy|/drop|/reset|/unsubscribe|action=(delete|remove)",
-    re.IGNORECASE,
-)
-
 _SKIP_EXTENSIONS = {
     ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".bmp", ".avif",
     ".pdf", ".zip", ".gz", ".tgz", ".rar", ".7z", ".tar", ".dmg", ".exe", ".iso",
@@ -71,10 +65,6 @@ _SKIP_EXTENSIONS = {
 MAX_VARIANTS_PER_PATH = 5
 
 
-def _same_origin(base: str, candidate: str) -> bool:
-    return urlparse(base).netloc == urlparse(candidate).netloc
-
-
 def normalize_url(url: str) -> str | None:
     """Canonical form used for de-duplication; None if not crawlable."""
     parts = urlsplit(url)
@@ -85,12 +75,10 @@ def normalize_url(url: str) -> str | None:
     return urlunsplit((parts.scheme, parts.netloc.lower(), path, query, ""))
 
 
-def _skippable(url: str, exclude: re.Pattern | None) -> bool:
+def _is_asset(url: str) -> bool:
     path = urlsplit(url).path.lower()
     dot = path.rfind(".")
-    if dot != -1 and path[dot:] in _SKIP_EXTENSIONS:
-        return True
-    return bool(exclude and exclude.search(url))
+    return dot != -1 and path[dot:] in _SKIP_EXTENSIONS
 
 
 _NON_FUZZABLE_TYPES = {"submit", "button", "image", "reset", "file"}
@@ -149,10 +137,13 @@ def _parse_forms(soup: BeautifulSoup, page_url: str) -> list:
 
 
 def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int = 25,
-          exclude: re.Pattern | None = DEFAULT_EXCLUDE) -> list[Page]:
-    """Breadth-first, same-origin crawl. Returns every HTML page fetched
-    (including the start page), each with its same-origin forms attached."""
+          scope: Scope | None = None, seeds: list[str] | None = None) -> list[Page]:
+    """Breadth-first crawl within `scope` (default: same origin, minus logout/
+    delete-style links). Returns every HTML page fetched (including the start
+    page), each with its in-scope forms attached. `seeds` (e.g. from
+    sitemap.xml) are queued at depth 1."""
     start = normalize_url(start_url) or start_url
+    scope = scope or Scope.build(start)
     seen = {start}
     variants: dict[str, int] = {}
     queue = deque([(start, 0)])
@@ -161,7 +152,7 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
 
     def enqueue(raw: str, base: str, depth: int) -> None:
         full = normalize_url(urljoin(base, raw.strip()))
-        if not full or full in seen or not _same_origin(start, full) or _skippable(full, exclude):
+        if not full or full in seen or _is_asset(full) or not scope.allows(full):
             return
         path_key = urlsplit(full)._replace(query="").geturl()
         if urlsplit(full).query:
@@ -171,6 +162,9 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
         seen.add(full)
         queue.append((full, depth))
 
+    for seed in seeds or []:
+        enqueue(seed, start, 1)
+
     while queue and len(pages) < max_pages:
         url, depth = queue.popleft()
         res, _ = client.get(url)
@@ -178,8 +172,8 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
             continue
 
         final_url = normalize_url(str(res.url)) or str(res.url)
-        if not _same_origin(start, final_url):
-            logging.debug("Skipping %s: redirected off-origin to %s", url, final_url)
+        if final_url != start and not scope.allows(final_url):
+            logging.debug("Skipping %s: redirected out of scope to %s", url, final_url)
             continue
         if final_url in fetched_final:
             continue  # two links redirecting to the same page
@@ -189,7 +183,7 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
         is_html = "html" in ctype
         html = res.text if is_html else ""
         soup = BeautifulSoup(html, "html.parser") if html else None
-        forms = [f for f in _parse_forms(soup, final_url) if _same_origin(start, f.action)] if soup else []
+        forms = [f for f in _parse_forms(soup, final_url) if scope.allows(f.action)] if soup else []
         if is_html or not pages:
             pages.append(Page(url=final_url, status_code=res.status_code, html=html, forms=forms, response=res))
 
