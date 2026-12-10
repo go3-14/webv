@@ -41,6 +41,12 @@ def test_output_paths_for_multiple_formats_share_a_stem(tmp_path, monkeypatch):
     assert paths == {"html": tmp_path / "scan.html", "json": tmp_path / "scan.json"}
 
 
+def test_single_format_without_extension_gets_one(tmp_path):
+    """The GitHub Action passes -o <dir>/webv and then looks for webv.sarif."""
+    assert output_paths(str(tmp_path / "webv"), ["sarif"]) == {"sarif": tmp_path / "webv.sarif"}
+    assert output_paths(str(tmp_path / "x.html"), ["html"]) == {"html": tmp_path / "x.html"}
+
+
 def test_parse_formats_rejects_unknown():
     import pytest
     with pytest.raises(ValueError):

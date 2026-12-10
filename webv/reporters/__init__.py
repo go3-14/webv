@@ -44,6 +44,7 @@ def output_paths(output: str | None, formats: list[str], stamp: str | None = Non
     output=None        -> ./report_<stamp>.<ext>
     output=<dir>/      -> <dir>/report_<stamp>.<ext>
     output=<file.ext>  -> that file (one format), or <file>.<ext> per format
+    output=<file>      -> <file>.<ext> for each format
     """
     stamp = stamp or datetime.now().strftime("%Y%m%d_%H%M%S")
     if not output:
@@ -51,8 +52,8 @@ def output_paths(output: str | None, formats: list[str], stamp: str | None = Non
     path = Path(output).expanduser()
     if path.is_dir() or output.endswith(("/", "\\")):
         return {f: path / f"report_{stamp}.{REPORTERS[f][0]}" for f in formats}
-    if len(formats) == 1:
-        return {formats[0]: path}
+    if len(formats) == 1:  # "-o out/webv -f sarif" -> out/webv.sarif, like with several formats
+        return {formats[0]: path if path.suffix else path.with_suffix(f".{REPORTERS[formats[0]][0]}")}
     stem = path.with_suffix("") if path.suffix.lstrip(".") in {REPORTERS[f][0] for f in REPORTERS} else path
     return {f: stem.with_suffix(f".{REPORTERS[f][0]}") for f in formats}
 
