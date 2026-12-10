@@ -30,7 +30,7 @@ a legal place to practice exploiting it.
 ## Quick start
 
 ```bash
-pip install -e .                    # from a clone; installs the `webv` command
+pipx install webv                   # or: pip install webv (Python 3.10+)
 webv doctor http://localhost:3000   # check tools, config, auth and that the target answers
 webv scan http://localhost:3000     # crawl + test, writes report_<timestamp>.html
 ```
@@ -81,12 +81,27 @@ the pages it was seen on, not once per page.
 
 ## Installation
 
+webv needs Python 3.10 or newer. Pick one:
+
 ```bash
+# From PyPI (pipx keeps it in its own environment)
+pipx install webv                 # or: pip install webv
+pipx install 'webv[js]' && playwright install chromium   # optional: --js crawling
+
+# Straight from GitHub, e.g. for the latest unreleased changes
+pip install 'git+https://github.com/go3-14/webv.git'
+
+# Docker: Nikto and Nmap included, nothing else to install
+docker run --rm -v "$PWD:/work" ghcr.io/go3-14/webv scan https://staging.example.com --i-have-permission
+# to scan an app on your own machine, add --network host and use http://localhost:<port>
+
+# From a clone, for development
 git clone https://github.com/go3-14/webv.git && cd webv
 python3 -m venv venv && source venv/bin/activate
-pip install -e .              # Python 3.10+
-pip install -e '.[js]' && playwright install chromium   # optional: --js crawling
+pip install -e '.[dev]'
 ```
+
+Check it worked with `webv --version` and `webv doctor`.
 
 Nikto, Nmap and [Nuclei](https://github.com/projectdiscovery/nuclei) are
 optional. webv uses them if they are installed and skips them otherwise
@@ -97,7 +112,8 @@ sudo apt install nikto nmap
 go install github.com/projectdiscovery/nuclei/v3/cmd/nuclei@latest   # or: brew install nuclei
 ```
 
-There is also a `Dockerfile` that bundles Nikto and Nmap.
+The Docker image already includes Nikto and Nmap. To build it yourself:
+`docker build -t webv .`
 
 ## Scanning
 
@@ -235,7 +251,7 @@ webv diff old.json new.json --fail-on high   # exit 1 only if a *new* High+ find
 [`examples/github-workflow.yml`](examples/github-workflow.yml):
 
 ```yaml
-- uses: go3-14/webv@master
+- uses: go3-14/webv@v3.0.0     # pin a release tag
   with:
     target: http://localhost:3000
     i-have-permission: "true"
