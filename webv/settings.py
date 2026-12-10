@@ -145,7 +145,32 @@ def load_scan_defaults(path: Path) -> dict:
                 trailing = "/" if value.endswith(("/", "\\")) else ""
                 value = str(path.parent / p) + trailing
         defaults[dest] = value
+    _validate_values(path, defaults)
     return defaults
+
+
+CHOICES = {"mode": ("fast", "normal", "deep"), "fail_on": ("none", "info", "low", "medium", "high", "critical")}
+
+
+def _validate_values(path: Path, defaults: dict) -> None:
+    """Checks argparse would make for flags but skips for set_defaults():
+    allowed values, check names and report formats."""
+    from .checks import check_names
+    from .reporters import parse_formats
+
+    for key, allowed in CHOICES.items():
+        if defaults.get(key) is not None and defaults[key] not in allowed:
+            raise ConfigError(f"{path}: [scan] {key} must be one of {', '.join(allowed)} (got {defaults[key]!r})")
+    if defaults.get("format"):
+        try:
+            parse_formats(defaults["format"])
+        except ValueError as e:
+            raise ConfigError(f"{path}: [scan] format: {e}") from e
+    for key in ("checks", "skip_checks"):
+        names = {n.strip() for n in str(defaults.get(key) or "").split(",") if n.strip()}
+        unknown = sorted(names - set(check_names()))
+        if unknown:
+            raise ConfigError(f"{path}: [scan] {key}: unknown check(s) {', '.join(unknown)} (see `webv checks`)")
 
 
 def write_template(path: Path, force: bool = False) -> None:

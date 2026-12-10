@@ -68,3 +68,14 @@ def test_init_writes_template_once(tmp_path, monkeypatch):
 def test_missing_target_is_an_error(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert main(["scan", "--i-have-permission"]) == EXIT_ERROR
+
+
+def test_config_values_are_validated(tmp_path):
+    import pytest
+
+    from webv.settings import ConfigError, load_scan_defaults
+    for bad in ('mode = "turbo"', 'fail_on = "severe"', 'format = ["pdf"]', 'checks = ["xss", "nope"]'):
+        cfg = tmp_path / "webv.toml"
+        cfg.write_text(f"[scan]\n{bad}\n")
+        with pytest.raises(ConfigError):
+            load_scan_defaults(cfg)
