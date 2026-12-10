@@ -10,6 +10,7 @@ from pathlib import Path
 from ..results import ScanResult
 from .html import render_html
 from .json_report import render_json
+from .markdown import render_markdown
 from .sarif import render_sarif
 
 # format name -> (file extension, renderer)
@@ -17,6 +18,7 @@ REPORTERS: dict[str, tuple[str, Callable[[ScanResult], str]]] = {
     "html": ("html", render_html),
     "json": ("json", render_json),
     "sarif": ("sarif", render_sarif),
+    "md": ("md", render_markdown),
 }
 
 

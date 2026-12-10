@@ -85,3 +85,14 @@ def test_sarif_report_structure():
     assert xss["locations"][0]["physicalLocation"]["artifactLocation"]["uri"] == "http://x/s?q=1"
     assert xss["partialFingerprints"]["webvFingerprint/v1"]
     assert run["results"][2]["suppressions"][0]["kind"] == "external"
+
+
+def test_markdown_report_escapes_pipes_and_summarises():
+    from webv.reporters.markdown import render_markdown
+
+    r = _result([Finding(type="XSS", detail="payload a|b", severity="High", confidence="High",
+                         url="http://x/s", param="q")])
+    md = render_markdown(r)
+    assert "## webv scan" in md and "| 🔴 High | XSS |" in md
+    assert "a\\|b" in md
+    assert "✅ No findings." in render_markdown(_result())
