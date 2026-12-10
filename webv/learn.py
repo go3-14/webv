@@ -49,6 +49,7 @@ _TOPIC_ALIASES = {
     "api-keys": "Exposed Secret",
     "source-maps": "Exposed Source Map",
     "sourcemaps": "Exposed Source Map",
+    "jwt": "Weak JWT",
 }
 
 QUICKSTART = """

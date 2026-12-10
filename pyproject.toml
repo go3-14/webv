@@ -44,7 +44,7 @@ include = ["webv*"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-webv = ["data/*.json"]
+webv = ["data/*.json", "data/*.txt"]
 
 [tool.ruff]
 line-length = 120

@@ -302,6 +302,14 @@ VULN_INFO = {
         "owasp_category": "A05:2021 — Security Misconfiguration",
         "practice_target": "webv lab (the 'source map' challenge); open DevTools → Sources on any site that ships maps to see the rebuilt tree.",
     },
+    "Weak JWT": {
+        "description": "A JSON Web Token (a signed, base64-encoded session or API token) is issued or validated insecurely.",
+        "risk": "A JWT is only as strong as its signature. With alg=none or a guessable HMAC secret, an attacker can mint a token saying 'I am the admin'. Tokens without an expiry stay valid forever once stolen, and anything in the payload is readable by whoever holds the token.",
+        "fix": "Sign with a long random secret (32+ bytes from a CSPRNG) or an asymmetric key (RS256/ES256), and pin the accepted algorithm on the server (never trust the token's own 'alg'). Always set a short 'exp' and keep secrets and personal data out of the payload.",
+        "how_detected": "Tokens were collected from Set-Cookie headers, response bodies and the scan's own Authorization header, decoded, and the HMAC signature was checked offline against a small list of well-known weak secrets. With an authenticated JWT session, webv also re-sent the session token with alg=none and no signature and compared the response with a real and a logged-out request.",
+        "owasp_category": "A02:2021 — Cryptographic Failures",
+        "practice_target": "webv lab (the 'JWT' challenge); PortSwigger Web Security Academy — JWT attacks labs (free): https://portswigger.net/web-security/jwt",
+    },
 }
 
 

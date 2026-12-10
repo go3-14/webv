@@ -9,8 +9,12 @@ both ways (must find the bug / must stay quiet on the fix).
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import html
 import http.server
+import json
 import posixpath
 import re
 import secrets
@@ -83,6 +87,9 @@ CHALLENGES: list[Challenge] = [
     Challenge("source-map", "Source map shipped to production", "source-maps", "/static/app.js.map",
               "Exposed Source Map", None,
               "The bundle ends with a sourceMappingURL comment — open the .map and read the original source."),
+    Challenge("jwt", "JWT signed with a guessable secret", "jwt", "/account", "Weak JWT", None,
+              "Copy the 'auth' cookie into jwt.io: the payload is readable, there is no 'exp', and the "
+              "signature verifies with the secret 'secret' — so you can sign {\"role\": \"admin\"} yourself."),
     Challenge("headers", "Missing security headers", "headers", "/", "Missing Header", None,
               "No Content-Security-Policy, X-Content-Type-Options or Referrer-Policy on any page."),
 ]
@@ -107,6 +114,16 @@ _APP_JS = ("// shop front-end\nconst config = {\n  apiBase: '/api',\n"
 _APP_JS_MAP = ('{"version": 3, "file": "app.js", "sources": ["src/config.ts", "src/admin/internalRoutes.ts"], '
                '"sourcesContent": ["export const config = { apiBase: \'/api\' };", '
                '"// TODO remove before launch: /api/admin/export-all-users"], "names": [], "mappings": "AAAA"}')
+
+def _lab_jwt(payload: dict, secret: str = "secret") -> str:
+    """HS256 token signed with a deliberately weak secret (the JWT challenge)."""
+    def enc(data: bytes) -> str:
+        return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+    head = enc(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    body = enc(json.dumps(payload, separators=(",", ":")).encode())
+    sig = enc(hmac.new(secret.encode(), f"{head}.{body}".encode(), hashlib.sha256).digest())
+    return f"{head}.{body}.{sig}"
+
 
 _ENV_FILE = ("APP_ENV=production\nAPP_KEY=base64:bGFiLW9ubHktbm90LWEtcmVhbC1rZXk=\n"
              "DB_PASSWORD=hunter2-lab-only\nSTRIPE_SECRET=lab-placeholder-not-a-real-key\n")
@@ -248,8 +265,10 @@ class LabHandler(http.server.BaseHTTPRequestHandler):
 
     def account(self, p):
         msg = f"<p>Email changed to {html.escape(p['email'])}.</p>" if self.command == "POST" and "email" in p else ""
+        token = _lab_jwt({"sub": "guest", "role": "user"})
         self._send(_page("Account", msg + '<form method="post" action="/account"><input name="email" '
-                         'type="email"><button>Change email</button></form>'))
+                         'type="email"><button>Change email</button></form>'),
+                   headers=(("Set-Cookie", f"auth={token}; Path=/"),))
 
     def login(self, p):
         self._send(_page("Log in", '<form method="post" action="/login"><input name="username">'

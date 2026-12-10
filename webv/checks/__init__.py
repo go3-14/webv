@@ -69,6 +69,7 @@ def _registry() -> list[CheckSpec]:
     from .idor import check_idor_point
     from .info_disclosure import check_info_disclosure
     from .js_libraries import check_js_libraries
+    from .jwt import check_jwt, check_jwt_none_accepted
     from .mixed_content import check_mixed_content
     from .password_forms import check_password_forms
     from .path_traversal import check_path_traversal_point
@@ -111,6 +112,8 @@ def _registry() -> list[CheckSpec]:
                   "API keys, tokens and private keys in pages and same-origin JS", topic="Exposed Secret"),
         CheckSpec("source_maps", "response", check_source_maps,
                   "Publicly downloadable JavaScript source maps (.map)", topic="Exposed Source Map"),
+        CheckSpec("jwt", "response", check_jwt,
+                  "JWT weaknesses: alg=none, weak HMAC secret, no expiry, secrets in payload", topic="Weak JWT"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),
@@ -134,6 +137,8 @@ def _registry() -> list[CheckSpec]:
                   "Published security.txt contact (RFC 9116)", topic="Missing security.txt"),
         CheckSpec("host_header", "site", lambda ctx: check_host_header(ctx.client, ctx.config.url),
                   "Host / X-Forwarded-Host header injection", topic="Host Header Injection"),
+        CheckSpec("jwt_none", "site", check_jwt_none_accepted,
+                  "Server accepts an unsigned (alg=none) copy of the session JWT (needs --auth)", topic="Weak JWT"),
         # --- per injection point ---
         CheckSpec("xss", "point", lambda ctx, p: check_xss_point(ctx.client, p, ctx.payloads.get("xss", [])),
                   "Context-aware reflected XSS", topic="XSS"),
