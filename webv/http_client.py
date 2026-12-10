@@ -84,6 +84,7 @@ class WebvClient:
                  headers: dict | None = None, cookie: str | None = None, user_agent: str | None = None,
                  proxy: str | None = None, verify_tls: bool = True, retries: int = 2):
         self.delay = delay
+        self._conn_opts = {"timeout": timeout, "proxy": proxy or None, "verify": verify_tls}
         self._lock = threading.Lock()
         self._last_request_time = 0.0
         self.client = httpx.Client(
@@ -102,6 +103,25 @@ class WebvClient:
         self._login_lock = threading.Lock()
         if auth:
             self._apply_auth(auth)
+
+    def send_isolated(self, method: str, url: str, headers: dict | None = None,
+                      cookies: dict | None = None) -> httpx.Response | None:
+        """One request with exactly the given headers and cookies: no shared
+        cookie jar, no session headers, no retries and no automatic re-login.
+        For checks that must control the credentials precisely (e.g. sending a
+        forged token, or none at all). Throttled and counted like any request."""
+        hdrs = {"User-Agent": self.client.headers.get("User-Agent", DEFAULT_USER_AGENT), **(headers or {})}
+        self._throttle()
+        with self._lock:
+            self.stats["requests"] += 1
+        try:
+            with httpx.Client(follow_redirects=False, cookies=cookies or {}, **self._conn_opts) as c:
+                return c.request(method, url, headers=hdrs)
+        except httpx.RequestError as e:
+            with self._lock:
+                self.stats["errors"] += 1
+            logging.debug("Isolated request failed: %s %s -> %s", method, url, e)
+            return None
 
     def _apply_auth(self, auth: AuthConfig) -> None:
         self.auth = auth
