@@ -27,6 +27,8 @@ _TOPIC_ALIASES = {
     "csrf": "Missing CSRF Token",
     "password-forms": "Insecure Password Form",
     "passwords": "Insecure Password Form",
+    "tls": "Weak TLS Protocol",
+    "ssl": "Invalid SSL Certificate",
 }
 
 QUICKSTART = """

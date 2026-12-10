@@ -62,7 +62,7 @@ def _registry() -> list[CheckSpec]:
     from .redirect import check_open_redirect, check_open_redirect_point
     from .sqli import check_sql_point
     from .sri import check_sri
-    from .ssl_tls import check_ssl
+    from .ssl_tls import check_ssl, check_tls_protocols
     from .ssrf import check_ssrf_point
     from .xss import check_xss_point
 
@@ -91,6 +91,8 @@ def _registry() -> list[CheckSpec]:
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),
+        CheckSpec("tls_versions", "site", lambda ctx: check_tls_protocols(ctx.config.url),
+                  "Deprecated TLS 1.0 / 1.1 accepted", topic="Weak TLS Protocol"),
         CheckSpec("cors", "site", lambda ctx: check_cors(ctx.client, ctx.config.url),
                   "CORS origin reflection / wildcard", topic="CORS Misconfiguration"),
         CheckSpec("redirect", "site", lambda ctx: check_open_redirect(ctx.client, ctx.config.url),

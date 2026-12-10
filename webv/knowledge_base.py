@@ -155,14 +155,6 @@ VULN_INFO = {
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "n/a — operational hygiene issue.",
     },
-    "Weak TLS Cipher": {
-        "description": "The server negotiated a cipher suite with known cryptographic weaknesses.",
-        "risk": "Encrypted traffic may be decryptable by an attacker with sufficient resources.",
-        "fix": "Disable RC4, DES, 3DES, EXPORT, and NULL cipher suites in your server TLS configuration.",
-        "how_detected": "The negotiated cipher name from the TLS handshake was checked against a known-weak list.",
-        "owasp_category": "A02:2021 — Cryptographic Failures",
-        "practice_target": "n/a — operational hygiene issue.",
-    },
     "Weak CSP": {
         "description": "A Content-Security-Policy is present but too permissive to stop injected scripts.",
         "risk": "If an XSS bug exists, a weak CSP (unsafe-inline, wildcard sources) won't block the attacker's script, so the policy gives a false sense of safety.",
@@ -218,6 +210,14 @@ VULN_INFO = {
         "how_detected": "Every form containing an <input type=\"password\"> was checked for an http:// page or action URL and for a non-POST method.",
         "owasp_category": "A02:2021 — Cryptographic Failures",
         "practice_target": "OWASP Juice Shop — inspect its login flow in your browser's network tab to see how credentials should travel",
+    },
+    "Weak TLS Protocol": {
+        "description": "The server still accepts TLS 1.0 or TLS 1.1, protocol versions deprecated by RFC 8996 and disabled in all modern browsers.",
+        "risk": "Legacy TLS versions have known cryptographic weaknesses and let an attacker on the network push clients that still support them into weaker, attackable encryption. They also fail PCI-DSS and most compliance baselines.",
+        "fix": "Configure the server/load balancer to accept only TLS 1.2 and TLS 1.3 (e.g. nginx: ssl_protocols TLSv1.2 TLSv1.3;).",
+        "how_detected": "webv opened TLS connections pinned to exactly TLS 1.0 and then exactly TLS 1.1; a completed handshake means the server still accepts that version.",
+        "owasp_category": "A02:2021 — Cryptographic Failures",
+        "practice_target": "SSL Labs Server Test — https://www.ssllabs.com/ssltest/ (grades any public HTTPS server)",
     },
 }
 

@@ -3,6 +3,7 @@
 import logging
 import socket
 import ssl
+import warnings
 from datetime import datetime, timezone
 from urllib.parse import urlparse
 
@@ -78,3 +79,62 @@ def check_ssl(url: str) -> list:
         logging.debug("SSL check connection failed for %s:%s: %s", hostname, port, e)
 
     return findings
+
+
+_LEGACY_PROTOCOLS = [("TLS 1.0", "TLSv1"), ("TLS 1.1", "TLSv1_1")]
+
+
+def _accepts_protocol(hostname: str, port: int, version_name: str) -> bool | None:
+    """True if the server completes a handshake pinned to this protocol version,
+    False if it refuses, None if this client can't even try (local OpenSSL
+    built without legacy TLS) or the connection failed for another reason."""
+    version = getattr(ssl.TLSVersion, version_name, None)
+    if version is None:
+        return None
+    try:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        with warnings.catch_warnings():  # pinning a deprecated version is the whole point here
+            warnings.simplefilter("ignore", DeprecationWarning)
+            ctx.minimum_version = version
+            ctx.maximum_version = version
+        try:
+            ctx.set_ciphers("ALL:@SECLEVEL=0")  # let legacy suites through on our side
+        except ssl.SSLError:
+            pass
+    except (ValueError, ssl.SSLError):
+        return None
+    try:
+        with _connect(hostname, port, ctx, timeout=8.0):
+            return True
+    except ssl.SSLError as e:
+        reason = (getattr(e, "reason", "") or str(e)).upper()
+        if "NO_PROTOCOLS_AVAILABLE" in reason or ("UNSUPPORTED_PROTOCOL" in reason and "ALERT" not in reason):
+            return None
+        return False
+    except OSError:
+        return None
+
+
+def check_tls_protocols(url: str) -> list:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        return []
+    port = parsed.port or 443
+    accepted = []
+    for label, attr in _LEGACY_PROTOCOLS:
+        if _accepts_protocol(parsed.hostname, port, attr):
+            accepted.append(label)
+    if not accepted:
+        return []
+    return [Finding(
+        type="Weak TLS Protocol",
+        url=url,
+        site_wide=True,
+        cwe=327,
+        detail=f"Server accepts deprecated {', '.join(accepted)} (disabled by all major browsers since 2020; "
+               "vulnerable to downgrade attacks such as BEAST/POODLE-style issues).",
+        severity="Medium",
+        confidence="High",
+    )]
