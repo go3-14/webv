@@ -51,6 +51,7 @@ def _registry() -> list[CheckSpec]:
     from .cookies import check_cookies
     from .cors import check_cors
     from .csp import check_csp
+    from .csrf import check_csrf_forms
     from .exposed_files import check_exposed_files
     from .headers import check_headers
     from .hsts import check_hsts
@@ -82,6 +83,8 @@ def _registry() -> list[CheckSpec]:
                   "HTTPS pages loading resources over plain HTTP", topic="Mixed Content"),
         CheckSpec("sri", "response", lambda ctx, res: check_sri(res),
                   "Third-party scripts/styles without Subresource Integrity", topic="Missing Subresource Integrity"),
+        CheckSpec("csrf", "response", lambda ctx, res: check_csrf_forms(res),
+                  "POST forms without an anti-CSRF token", topic="Missing CSRF Token"),
         # --- once per site ---
         CheckSpec("ssl", "site", lambda ctx: check_ssl(ctx.config.url),
                   "HTTPS usage and certificate validity", topic="No HTTPS"),

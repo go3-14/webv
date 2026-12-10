@@ -24,6 +24,7 @@ _TOPIC_ALIASES = {
     "disclosure": "Information Disclosure",
     "mixed-content": "Mixed Content",
     "sri": "Missing Subresource Integrity",
+    "csrf": "Missing CSRF Token",
 }
 
 QUICKSTART = """

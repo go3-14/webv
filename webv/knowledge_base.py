@@ -203,6 +203,14 @@ VULN_INFO = {
         "owasp_category": "A08:2021 — Software and Data Integrity Failures",
         "practice_target": "srihash.org — generate SRI hashes for any file; MDN Subresource Integrity guide",
     },
+    "Missing CSRF Token": {
+        "description": "A state-changing form can be submitted from any other website, because nothing in it proves the request came from your own page.",
+        "risk": "A malicious page a logged-in user visits can silently submit the form in their name — changing their email or password, making purchases, or deleting data (Cross-Site Request Forgery).",
+        "fix": "Use your framework's CSRF protection (a per-session token in a hidden field, verified server-side), and set session cookies to SameSite=Lax or Strict.",
+        "how_detected": "Every same-origin <form method=\"post\"> in crawled pages was checked for a hidden input whose name looks like a CSRF token (csrf, xsrf, authenticity_token, __RequestVerificationToken, ...), or a CSRF <meta> tag.",
+        "owasp_category": "A01:2021 — Broken Access Control",
+        "practice_target": "PortSwigger Web Security Academy — CSRF labs — https://portswigger.net/web-security/csrf",
+    },
 }
 
 

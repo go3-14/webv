@@ -107,3 +107,20 @@ def test_sri_flags_only_third_party_without_integrity():
             '<link rel="stylesheet" href="https://fonts.other.test/f.css">')
     (f,) = check_sri(make_response(body=body, url="https://www.app.test/"))
     assert "lib.js" in f.detail and "f.css" in f.detail and "ok.js" not in f.detail and "own.js" not in f.detail
+
+
+def test_csrf_flags_post_form_without_token():
+    from webv.checks.csrf import check_csrf_forms
+    body = ('<form method="post" action="/profile"><input name="email"></form>'
+            '<form method="post" action="/ok"><input type="hidden" name="csrfmiddlewaretoken" value="x">'
+            '<input name="a"></form>'
+            '<form method="get" action="/search"><input name="q"></form>'
+            '<form method="post" action="https://payments.other.test/"><input name="n"></form>')
+    (f,) = check_csrf_forms(make_response(body=body))
+    assert f.key == "/profile" and f.confidence == "Medium"
+
+
+def test_csrf_meta_token_counts():
+    from webv.checks.csrf import check_csrf_forms
+    body = '<meta name="csrf-token" content="abc"><form method="post"><input name="email"></form>'
+    assert check_csrf_forms(make_response(body=body)) == []
