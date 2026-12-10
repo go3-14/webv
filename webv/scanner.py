@@ -125,6 +125,11 @@ def execute_scan(config: ScanConfig) -> ScanResult | None:
             if not pages:
                 passive(res)
             points = [p for p in discover_injection_points(pages) if scope.allows(p.url)]
+            if config.read_only:
+                skipped = sum(1 for p in points if p.method != "get")
+                points = [p for p in points if p.method == "get"]
+                if skipped:
+                    logging.info("Read-only mode: not submitting %d POST form field(s).", skipped)
             if not points:
                 # Nothing discovered dynamically — fall back to the classic baseline.
                 points = [_base_point(config.url, "q"), _base_point(config.url, "id")]

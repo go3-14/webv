@@ -43,6 +43,7 @@ SCAN_KEYS: dict[str, tuple[str, tuple[type, ...]]] = {
     "default_excludes": ("default_excludes", (bool,)),
     "sitemap": ("use_sitemap", (bool,)),
     "respect_robots": ("respect_robots", (bool,)),
+    "read_only": ("read_only", (bool,)),
     "explain": ("explain", (bool,)),
     "verbose": ("verbose", (bool,)),
     "quiet": ("quiet", (bool,)),

@@ -145,6 +145,8 @@ def build_parser() -> argparse.ArgumentParser:
                          help="Don't seed the crawl from robots.txt / sitemap.xml")
     scope_g.add_argument("--respect-robots", action="store_true",
                          help="Treat robots.txt Disallow rules as out of scope (default: crawl them too)")
+    scope_g.add_argument("--read-only", action="store_true",
+                         help="Never submit POST forms (only GET requests are fuzzed) — for production targets")
     scan_p.add_argument("-o", "--output", help="Report file path, or a directory to write it into (default: cwd)")
     scan_p.add_argument("-f", "--format", default="html",
                         help=f"Comma-separated report formats: {', '.join(available_formats())} (default: html)")
@@ -242,7 +244,7 @@ def main(argv=None) -> int:
             output=args.output,
             include=_as_list(args.include), exclude=_as_list(args.exclude),
             scope_subdomains=args.scope_subdomains, default_excludes=args.default_excludes,
-            use_sitemap=args.use_sitemap, respect_robots=args.respect_robots,
+            use_sitemap=args.use_sitemap, respect_robots=args.respect_robots, read_only=args.read_only,
         )
         try:
             Scope.build(config.url, config.include, config.exclude)  # validate regexes early

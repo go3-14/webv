@@ -29,3 +29,21 @@ def test_passive_checks_run_on_every_crawled_page_and_dedupe(make_server):
 def test_unreachable_target_returns_none():
     cfg = ScanConfig(url="http://127.0.0.1:9/", mode="fast", i_have_permission=True)
     assert execute_scan(cfg) is None
+
+
+def test_read_only_mode_never_posts(make_server):
+    posts = []
+
+    def form_page(h):
+        if h.command == "POST":
+            posts.append(h.path)
+        h.send_response(200)
+        h.send_header("Content-Type", "text/html")
+        h.end_headers()
+        h.wfile.write(b'<form method="post" action="/c"><input name="msg"></form>'
+                      b'<form action="/s"><input name="q"></form>')
+
+    base = make_server({"/": form_page, "/c": form_page, "/s": form_page})
+    cfg = ScanConfig(url=base + "/", mode="normal", checks={"xss"}, i_have_permission=True, read_only=True)
+    execute_scan(cfg)
+    assert posts == []
