@@ -87,3 +87,32 @@ def test_check_clickjacking_not_flagged_with_xfo(make_server):
     client = WebvClient()
     res, _ = client.get(base + "/")
     assert check_clickjacking(res) == []
+
+
+def _cookie_server(make_server, value):
+    def handler(h):
+        h.send_response(200)
+        h.send_header("Set-Cookie", value)
+        h.end_headers()
+    return make_server({"/": handler})
+
+
+def test_cookie_value_containing_flag_words_is_not_mistaken_for_flags(make_server):
+    base = _cookie_server(make_server, "pref=secure-httponly-samesite; Path=/")
+    res, _ = WebvClient().get(base + "/")
+    (finding,) = check_cookies(res)
+    assert "Secure" in finding.detail and "HttpOnly" in finding.detail and "SameSite" in finding.detail
+
+
+def test_cookie_samesite_none_without_secure_flagged(make_server):
+    base = _cookie_server(make_server, "track=1; HttpOnly; SameSite=None")
+    res, _ = WebvClient().get(base + "/")
+    (finding,) = check_cookies(res)
+    assert "SameSite=None without Secure" in finding.detail
+
+
+def test_session_cookie_without_httponly_is_medium(make_server):
+    base = _cookie_server(make_server, "sessionid=abc; Secure; SameSite=Lax")
+    res, _ = WebvClient().get(base + "/")
+    (finding,) = check_cookies(res)
+    assert finding.severity == "Medium"
