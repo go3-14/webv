@@ -10,7 +10,7 @@ import logging
 import re
 from collections import deque
 from dataclasses import dataclass, field
-from urllib.parse import urljoin, urlparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
@@ -22,7 +22,9 @@ class Page:
     url: str
     status_code: int
     html: str
-    forms: list = field(default_factory=list)  # list of dicts: method, action, fields
+    forms: list = field(default_factory=list)  # list of Form
+    # The raw httpx response, for passive per-page checks (headers, cookies...).
+    response: object = field(default=None, repr=False, compare=False)
 
 
 @dataclass
@@ -48,8 +50,47 @@ class Form:
 _JS_FETCH_RE = re.compile(r"""(?:fetch|axios\.(?:get|post))\(\s*['"]([^'"]+)['"]""")
 
 
+# Links that look like they end the session or change/destroy data. Following
+# them while crawling would log an authenticated scan out (or worse).
+DEFAULT_EXCLUDE = re.compile(
+    r"log-?out|sign-?out|log_off|/exit\b|/delete|/remove|/destroy|/drop|/reset|/unsubscribe|action=(delete|remove)",
+    re.IGNORECASE,
+)
+
+_SKIP_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".bmp", ".avif",
+    ".pdf", ".zip", ".gz", ".tgz", ".rar", ".7z", ".tar", ".dmg", ".exe", ".iso",
+    ".mp3", ".mp4", ".webm", ".avi", ".mov", ".wav", ".ogg",
+    ".woff", ".woff2", ".ttf", ".eot", ".otf",
+    ".css", ".js", ".mjs", ".map",
+    ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+}
+
+# Cap on distinct query strings followed for one path, so ?page=1..10000
+# or calendar links can't eat the whole crawl budget.
+MAX_VARIANTS_PER_PATH = 5
+
+
 def _same_origin(base: str, candidate: str) -> bool:
     return urlparse(base).netloc == urlparse(candidate).netloc
+
+
+def normalize_url(url: str) -> str | None:
+    """Canonical form used for de-duplication; None if not crawlable."""
+    parts = urlsplit(url)
+    if parts.scheme not in ("http", "https"):
+        return None  # javascript:, mailto:, tel:, data:, ...
+    path = parts.path or "/"
+    query = urlencode(sorted(parse_qsl(parts.query, keep_blank_values=True)))
+    return urlunsplit((parts.scheme, parts.netloc.lower(), path, query, ""))
+
+
+def _skippable(url: str, exclude: re.Pattern | None) -> bool:
+    path = urlsplit(url).path.lower()
+    dot = path.rfind(".")
+    if dot != -1 and path[dot:] in _SKIP_EXTENSIONS:
+        return True
+    return bool(exclude and exclude.search(url))
 
 
 _NON_FUZZABLE_TYPES = {"submit", "button", "image", "reset", "file"}
@@ -107,12 +148,28 @@ def _parse_forms(soup: BeautifulSoup, page_url: str) -> list:
     return forms
 
 
-def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int = 25) -> list[Page]:
-    """Breadth-first, same-origin crawl. Returns every page fetched (including
-    the start page), each with its discovered forms attached."""
-    seen = {start_url}
-    queue = deque([(start_url, 0)])
+def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int = 25,
+          exclude: re.Pattern | None = DEFAULT_EXCLUDE) -> list[Page]:
+    """Breadth-first, same-origin crawl. Returns every HTML page fetched
+    (including the start page), each with its same-origin forms attached."""
+    start = normalize_url(start_url) or start_url
+    seen = {start}
+    variants: dict[str, int] = {}
+    queue = deque([(start, 0)])
     pages: list[Page] = []
+    fetched_final: set[str] = set()
+
+    def enqueue(raw: str, base: str, depth: int) -> None:
+        full = normalize_url(urljoin(base, raw.strip()))
+        if not full or full in seen or not _same_origin(start, full) or _skippable(full, exclude):
+            return
+        path_key = urlsplit(full)._replace(query="").geturl()
+        if urlsplit(full).query:
+            if variants.get(path_key, 0) >= MAX_VARIANTS_PER_PATH:
+                return
+            variants[path_key] = variants.get(path_key, 0) + 1
+        seen.add(full)
+        queue.append((full, depth))
 
     while queue and len(pages) < max_pages:
         url, depth = queue.popleft()
@@ -120,30 +177,35 @@ def crawl(client: WebvClient, start_url: str, max_depth: int = 2, max_pages: int
         if res is None:
             continue
 
-        html = res.text if "html" in res.headers.get("content-type", "") else ""
-        soup = BeautifulSoup(html, "html.parser") if html else None
-        forms = _parse_forms(soup, url) if soup else []
-        pages.append(Page(url=url, status_code=res.status_code, html=html, forms=forms))
+        final_url = normalize_url(str(res.url)) or str(res.url)
+        if not _same_origin(start, final_url):
+            logging.debug("Skipping %s: redirected off-origin to %s", url, final_url)
+            continue
+        if final_url in fetched_final:
+            continue  # two links redirecting to the same page
+        fetched_final.add(final_url)
 
-        if depth >= max_depth:
+        ctype = res.headers.get("content-type", "").lower()
+        is_html = "html" in ctype
+        html = res.text if is_html else ""
+        soup = BeautifulSoup(html, "html.parser") if html else None
+        forms = [f for f in _parse_forms(soup, final_url) if _same_origin(start, f.action)] if soup else []
+        if is_html or not pages:
+            pages.append(Page(url=final_url, status_code=res.status_code, html=html, forms=forms, response=res))
+
+        if depth >= max_depth or soup is None:
             continue
 
-        if soup:
-            for tag in soup.find_all("a"):
-                href = tag.get("href")
-                if not href or href.startswith("#") or href.startswith("mailto:"):
-                    continue
-                full = urljoin(url, href)
-                if _same_origin(start_url, full) and full not in seen:
-                    seen.add(full)
-                    queue.append((full, depth + 1))
-
-            for script in soup.find_all("script"):
-                for match in _JS_FETCH_RE.findall(script.get_text() or ""):
-                    full = urljoin(url, match)
-                    if _same_origin(start_url, full) and full not in seen:
-                        seen.add(full)
-                        queue.append((full, depth + 1))
+        for tag in soup.find_all(["a", "area"]):
+            href = tag.get("href")
+            if href and not href.startswith("#"):
+                enqueue(href, final_url, depth + 1)
+        for tag in soup.find_all(["iframe", "frame"]):
+            if tag.get("src"):
+                enqueue(tag["src"], final_url, depth + 1)
+        for script in soup.find_all("script"):
+            for match in _JS_FETCH_RE.findall(script.get_text() or ""):
+                enqueue(match, final_url, depth + 1)
 
     logging.info("Crawl discovered %d page(s).", len(pages))
     return pages
