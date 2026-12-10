@@ -126,3 +126,19 @@ def test_redirect_point_check_uses_discovered_param(make_server):
     point = InjectionPoint(url=base + "/go?to=/home", method="get", param="to", location="query",
                            original_value="/home")
     assert len(check_open_redirect_point(WebvClient(), point)) == 1
+
+
+def test_cors_null_origin_and_suffix_bypass(make_server):
+    def handler(h):
+        origin = h.headers.get("Origin", "")
+        h.send_response(200)
+        # naive allow-list: "ends with 127.0.0.1" or null
+        if origin == "null" or origin.endswith("127.0.0.1"):
+            h.send_header("Access-Control-Allow-Origin", origin)
+            h.send_header("Access-Control-Allow-Credentials", "true")
+        h.end_headers()
+
+    base = make_server({"/": handler})
+    (f,) = check_cors(WebvClient(), base + "/")
+    assert f.severity == "High"
+    assert "'null' origin" in f.detail and "suffix" in f.detail and "arbitrary" not in f.detail
