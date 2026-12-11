@@ -18,7 +18,7 @@ jobs:
       # ... deploy or start your app here, e.g.:
       # - run: docker compose up -d && npx wait-on http://localhost:3000
 
-      - uses: go3-14/webv@v3.0.0   # pin a release tag
+      - uses: go3-14/webv@v3.0.1   # pin a release tag
         id: webv
         with:
           target: http://localhost:3000

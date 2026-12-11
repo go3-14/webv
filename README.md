@@ -251,7 +251,7 @@ webv diff old.json new.json --fail-on high   # exit 1 only if a *new* High+ find
 [`examples/github-workflow.yml`](examples/github-workflow.yml):
 
 ```yaml
-- uses: go3-14/webv@v3.0.0     # pin a release tag
+- uses: go3-14/webv@v3.0.1     # pin a release tag
   with:
     target: http://localhost:3000
     i-have-permission: "true"
