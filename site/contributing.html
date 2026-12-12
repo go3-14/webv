@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contribute · webv</title>
+<meta name="description" content="Contribute to webv: development setup, tests, adding a check, the accuracy benchmark, the release process and the project rules.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+  <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 6.5v8.2c0 7.3 5 13.3 12 15.3 7-2 12-8 12-15.3V6.5L16 2z" fill="#ff5f56"/><path d="M10 11l3.2 10L16 13.5 18.8 21 22 11" fill="none" stroke="#0b0f14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>webv</span></a>
+  <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <nav class="nav">
+    <a href="getting-started.html">Get started</a>
+    <a href="checks.html">Checks</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="reports-ci.html">Reports &amp; CI</a>
+    <a href="learn.html">Learn</a>
+    <a href="contributing.html">Contribute</a>
+    <a class="gh" href="https://github.com/go3-14/webv">GitHub</a>
+  </nav>
+</div></header>
+
+<div class="page-head"><div class="wrap">
+  <span class="kicker">Contribute</span>
+  <h1>Contribute</h1>
+  <p>Set up a development copy, add a check the right way, measure accuracy, and see how releases reach PyPI and Docker.</p>
+</div></div>
+
+<div class="wrap docs">
+<aside class="toc">
+  <b>On this page</b>
+  <a href="#setup">Development setup</a>
+  <a href="#layout">Repository layout</a>
+  <a href="#tests">Tests</a>
+  <a href="#add-check">Adding a check</a>
+  <a href="#benchmark">The benchmark</a>
+  <a href="#ci">Continuous integration</a>
+  <a href="#release">Releasing</a>
+  <a href="#rules">Project rules</a>
+  <a href="#website">This website</a>
+</aside>
+
+<article class="content">
+<h2 id="setup">Development setup</h2>
+<pre><code><span class="p">$ </span>git clone https://github.com/go3-14/webv.git &amp;&amp; cd webv
+<span class="p">$ </span>python3 -m venv venv &amp;&amp; source venv/bin/activate
+<span class="p">$ </span>pip install -e '.[dev]'          <span class="c"># the webv command, plus pytest and ruff</span>
+<span class="p">$ </span>ruff check .
+<span class="p">$ </span>pytest</code></pre>
+<p>Run a single file or test with <code>pytest tests/test_xss.py</code> or <code>pytest tests/test_sqli.py::test_name -v</code>. For a quick manual run, start <code>webv lab</code> and scan it with <code>--fast --i-have-permission</code>.</p>
+
+<h2 id="layout">Repository layout</h2>
+<div class="table-wrap"><table>
+<tr><th>Path</th><th>What's there</th></tr>
+<tr><td><code>webv/</code></td><td>The package. See the <a href="architecture.html#modules">module map</a>.</td></tr>
+<tr><td><code>webv/checks/</code></td><td>One module per check, and the registry in <code>__init__.py</code></td></tr>
+<tr><td><code>webv/lab/</code></td><td>The practice app and its <code>CHALLENGES</code> list</td></tr>
+<tr><td><code>webv/data/</code></td><td>Built-in payloads and vulnerable JS library versions</td></tr>
+<tr><td><code>tests/</code></td><td>The pytest suite</td></tr>
+<tr><td><code>benchmark/</code></td><td>Accuracy benchmark: targets, expected findings, Docker Compose file</td></tr>
+<tr><td><code>examples/</code></td><td>GitHub Actions and GitLab CI templates</td></tr>
+<tr><td><code>action.yml</code></td><td>The composite GitHub Action</td></tr>
+<tr><td><code>Dockerfile</code></td><td>The image published to GHCR</td></tr>
+<tr><td><code>site/</code></td><td>This website</td></tr>
+</table></div>
+
+<h2 id="tests">Tests</h2>
+<p><strong>Tests never touch the real network.</strong> Use the <code>make_server</code> fixture from <code>tests/conftest.py</code>: give it a <code>{path: handler}</code> dict and it returns the URL of a throwaway local HTTP server.</p>
+<pre><code>def test_missing_header_is_reported(make_server):
+    def home(h):                      <span class="c"># h is the BaseHTTPRequestHandler</span>
+        h.send_response(200)
+        h.send_header("Content-Type", "text/html")
+        h.end_headers()
+        h.wfile.write(b"&lt;html&gt;&lt;body&gt;hi&lt;/body&gt;&lt;/html&gt;")
+
+    url = make_server({"/": home})    <span class="c"># "*" works as a catch-all route</span>
+    ...                               <span class="c"># fetch url and run the check against it</span></code></pre>
+<p>Test both directions: that the check fires on a vulnerable response, and that it stays quiet on a safe one. <code>tests/test_lab.py</code> deep-scans the practice lab and fails if any challenge is missed or anything is reported on a <code>/safe/</code> route.</p>
+
+<h2 id="add-check">Adding a check</h2>
+<ol class="steps">
+  <li><strong>Write the module</strong> in <code>webv/checks/</code>. Return a list of <code>Finding</code>s. Active checks send through <code>params.send_point()</code>; use <code>html_utils.fetch_script()</code> rather than fetching JavaScript yourself; call <code>ctx.coverage.skip(name, reason)</code> if the check can't run in some setup.</li>
+  <li><strong>Register it</strong> as a <code>CheckSpec</code> in <code>webv/checks/__init__.py</code>, with its kind (<code>response</code>, <code>site</code>, <code>point</code> or <code>after</code>), description, modes, and <code>default_on=False</code> if it must be opt-in.</li>
+  <li><strong>Write the lesson</strong>: add a <code>knowledge_base.VULN_INFO</code> entry keyed by the finding's <code>type</code>, with description, risk, fix, how it was detected, OWASP category and practice target. Optionally add a short name to <code>_TOPIC_ALIASES</code> in <code>learn.py</code>.</li>
+  <li><strong>Add a lab challenge</strong> to <code>CHALLENGES</code> in <code>webv/lab/app.py</code>, with a vulnerable route and, where possible, a fixed <code>/safe/</code> twin. Keep it simulated and bound to 127.0.0.1, and build any fake secrets at runtime from pieces.</li>
+  <li><strong>Write tests</strong> with <code>make_server</code>, positive and negative. The lab test then checks the new challenge automatically, and the site test checks that the check is listed on the <a href="checks.html">Checks</a> page.</li>
+</ol>
+
+<h2 id="benchmark">The benchmark</h2>
+<p><code>benchmark/run.py</code> scans known targets and scores them against the findings each one must produce and the ones it must never produce. It exits non-zero on any missed bug or false positive.</p>
+<pre><code><span class="p">$ </span>python benchmark/run.py              <span class="c"># the lab + a clean control site, no Docker needed</span>
+<span class="p">$ </span>docker compose -f benchmark/docker-compose.yml up -d
+<span class="p">$ </span>python benchmark/run.py --all        <span class="c"># + OWASP Juice Shop and DVWA</span></code></pre>
+<p>Targets and their expectations live in <code>benchmark/targets.toml</code>, and login files for each target in <code>benchmark/auth/</code>.</p>
+
+<h2 id="ci">Continuous integration</h2>
+<div class="table-wrap"><table>
+<tr><th>Workflow</th><th>Runs on</th><th>Does</th></tr>
+<tr><td><code>ci.yml</code></td><td>Pushes to master and pull requests</td><td><code>ruff</code> and <code>pytest</code> on the supported Python versions</td></tr>
+<tr><td><code>benchmark.yml</code></td><td>Weekly, or by hand</td><td>Starts Juice Shop and DVWA in Docker and runs the full benchmark</td></tr>
+<tr><td><code>release.yml</code></td><td>A pushed <code>v*</code> tag</td><td>Publishes to PyPI and GHCR (see below)</td></tr>
+<tr><td><code>pages.yml</code></td><td>Changes to <code>site/</code> on master</td><td>Deploys this website to GitHub Pages</td></tr>
+</table></div>
+
+<h2 id="release">Releasing</h2>
+<ol class="steps">
+  <li>Set <code>__version__</code> in <code>webv/__init__.py</code> (for example <code>3.1.0</code>), update the pinned <code>@v…</code> in the README and examples, and merge.</li>
+  <li>Tag the merge commit and push the tag:
+<pre><code><span class="p">$ </span>git switch master &amp;&amp; git pull
+<span class="p">$ </span>git tag v3.1.0 &amp;&amp; git push origin v3.1.0</code></pre></li>
+  <li><code>release.yml</code> checks that the tag matches <code>__version__</code>, runs lint and tests, builds the wheel and source archive, publishes them to PyPI through trusted publishing (no stored password), and pushes <code>ghcr.io/go3-14/webv:&lt;version&gt;</code> and <code>:latest</code>.</li>
+  <li>Write the release notes on GitHub (Releases &rarr; Draft a new release &rarr; pick the tag) and publish.</li>
+</ol>
+<div class="note"><p>If the PyPI job fails on an outside service (for example a Sigstore signing outage), re-run the failed job once that service is back. Don't create a new tag for the same version.</p></div>
+
+<h2 id="rules">Project rules</h2>
+<ul>
+  <li>Keep the <strong>teaching angle</strong>: every finding type needs a lesson.</li>
+  <li>Never remove the <strong>authorization prompt</strong>. <code>--i-have-permission</code> is the only way to skip it, and it can't be set in <code>webv.toml</code>.</li>
+  <li>Never send <strong>PUT, PATCH or DELETE</strong>, and keep the default excludes for logout- and delete-style links.</li>
+  <li>Keep <strong>SSRF passive</strong> and <strong>IDOR</strong> at low confidence.</li>
+  <li>Keep the <strong>HTML report autoescaped</strong>. Never put real secrets in a finding; mask them and attach no transcript.</li>
+  <li>Keep the <strong>lab</strong> simulated and on 127.0.0.1, and never commit key-like strings.</li>
+  <li>Make <strong>small, focused commits</strong>, and keep <code>ruff</code> and <code>pytest</code> green on each one.</li>
+</ul>
+
+<h2 id="website">This website</h2>
+<p>The site is plain HTML and CSS in <code>site/</code>, with no build step, framework or external fonts. Preview it with:</p>
+<pre><code><span class="p">$ </span>python -m http.server -d site 8000   <span class="c"># http://localhost:8000</span></code></pre>
+<p><code>tests/test_site.py</code> checks that every internal link resolves and that every registered check appears on the Checks page, so the site can't silently drift from the code.</p>
+
+<div class="next-prev">
+  <a href="learn.html"><small>Previous</small>Learn</a>
+  <a class="n" href="index.html"><small>Back to</small>Home</a>
+</div>
+</article>
+</div>
+
+<footer class="site-footer"><div class="wrap">
+  <div>webv &middot; MIT License &middot; by Gopi K</div>
+  <nav>
+    <a href="getting-started.html">Docs</a>
+    <a href="https://github.com/go3-14/webv">GitHub</a>
+    <a href="https://pypi.org/project/webv/">PyPI</a>
+    <a href="https://github.com/go3-14/webv/releases">Releases</a>
+    <a href="https://github.com/go3-14/webv/issues">Issues</a>
+  </nav>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>
