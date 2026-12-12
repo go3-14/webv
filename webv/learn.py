@@ -135,12 +135,26 @@ def print_try(topic: str, lab_url: str = "http://127.0.0.1:8088") -> bool:
     return True
 
 
+def print_topics() -> None:
+    """`webv learn list`: every lesson, with the names that open it."""
+    names: dict[str, list[str]] = {}
+    for alias, key in _TOPIC_ALIASES.items():
+        names.setdefault(key, []).append(alias)
+    print("Lessons (open one with: webv learn <name> [--try])\n")
+    for key in sorted(names, key=str.lower):
+        print(f"  {', '.join(sorted(names[key])):<38} {key}")
+    print()
+
+
 def print_topic(topic: str, try_it: bool = False):
+    if topic.lower() == "list":
+        print_topics()
+        return
     key = _TOPIC_ALIASES.get(topic.lower(), topic)
     info = VULN_INFO.get(key)
     if not info:
         known = ", ".join(sorted(_TOPIC_ALIASES.keys()))
-        print(f"Unknown topic '{topic}'. Try one of: {known}")
+        print(f"Unknown topic '{topic}'. Try one of: {known}  (or: webv learn list)")
         return
 
     print(f"\n{key}  [{info['owasp_category']}]")

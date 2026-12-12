@@ -14,3 +14,14 @@ def test_every_lab_challenge_has_a_learn_topic():
     for c in CHALLENGES:
         assert _TOPIC_ALIASES.get(c.topic) in VULN_INFO, c.topic
         assert c in lab_challenges_for(c.topic)
+
+
+def test_learn_list_prints_every_lesson(capsys):
+    from webv.cli import main
+    from webv.learn import _TOPIC_ALIASES
+    assert main(["learn", "list"]) == 0
+    out = capsys.readouterr().out
+    assert "Unknown topic" not in out
+    for key in set(_TOPIC_ALIASES.values()):
+        assert key in out
+    assert "sqli" in out and "SQL Injection" in out
