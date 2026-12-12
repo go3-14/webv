@@ -75,12 +75,12 @@
 
     <rect class="dg-box" x="666" y="30" width="140" height="78" rx="9"/>
     <text class="dg-title" x="736" y="60" text-anchor="middle">Baseline, compare</text>
-    <text class="dg-sub" x="736" y="80" text-anchor="middle">baseline.py, diff.py</text>
+    <text class="dg-sub" x="736" y="80" text-anchor="middle">baseline.py · diff.py</text>
     <text class="dg-sub" x="736" y="95" text-anchor="middle">suppress, mark new</text>
 
     <rect class="dg-box t" x="830" y="30" width="140" height="78" rx="9"/>
     <text class="dg-title" x="900" y="60" text-anchor="middle">Reports</text>
-    <text class="dg-sub" x="900" y="80" text-anchor="middle">reporters/, summary.py</text>
+    <text class="dg-sub" x="900" y="80" text-anchor="middle">reporters/</text>
     <text class="dg-sub" x="900" y="95" text-anchor="middle">html json sarif md</text>
   </g>
   <g class="dg-line" marker-end="url(#ar1)">
@@ -93,7 +93,7 @@
   <g>
     <rect class="dg-box y" x="10" y="160" width="140" height="62" rx="9"/>
     <text class="dg-title" x="80" y="186" text-anchor="middle">Permission prompt</text>
-    <text class="dg-sub" x="80" y="205" text-anchor="middle">or --i-have-permission</text>
+    <text class="dg-sub" x="80" y="205" text-anchor="middle">--i-have-permission</text>
 
     <rect class="dg-box t" x="338" y="160" width="140" height="62" rx="9"/>
     <text class="dg-title" x="408" y="186" text-anchor="middle">WebvClient</text>
@@ -101,7 +101,7 @@
 
     <rect class="dg-box b" x="502" y="160" width="140" height="62" rx="9"/>
     <text class="dg-title" x="572" y="186" text-anchor="middle">Coverage</text>
-    <text class="dg-sub" x="572" y="205" text-anchor="middle">coverage.py, warnings</text>
+    <text class="dg-sub" x="572" y="205" text-anchor="middle">coverage.py</text>
 
     <rect class="dg-box y" x="830" y="160" width="140" height="62" rx="9"/>
     <text class="dg-title" x="900" y="186" text-anchor="middle">Exit code</text>
@@ -140,26 +140,26 @@
   <rect class="dg-box" x="20" y="20" width="280" height="112" rx="10"/>
   <text class="dg-label" x="38" y="46">Phase 1</text>
   <text class="dg-title" x="38" y="68">Site checks</text>
-  <text class="dg-sub" x="38" y="90">once per target: TLS, CORS, exposed files,</text>
-  <text class="dg-sub" x="38" y="106">GraphQL, Host header, Nikto, Nuclei, Nmap</text>
+  <text class="dg-sub" x="38" y="90">once per target: TLS, CORS,</text>
+  <text class="dg-sub" x="38" y="106">exposed files, GraphQL, tools</text>
 
   <rect class="dg-box t" x="340" y="20" width="280" height="112" rx="10"/>
   <text class="dg-label" x="358" y="46">Phase 2</text>
   <text class="dg-title" x="358" y="68">Discover pages</text>
-  <text class="dg-sub" x="358" y="90">crawler.py, or js_crawler.py with --js</text>
-  <text class="dg-sub" x="358" y="106">seeded from sitemap.xml and robots.txt</text>
+  <text class="dg-sub" x="358" y="90">crawler.py (js_crawler.py: --js)</text>
+  <text class="dg-sub" x="358" y="106">seeded from sitemap and robots</text>
   <text class="dg-sub" x="358" y="122">every URL filtered by scope.py</text>
 
   <rect class="dg-box" x="660" y="20" width="280" height="112" rx="10"/>
   <text class="dg-label" x="678" y="46">Phase 3</text>
   <text class="dg-title" x="678" y="68">Passive checks</text>
   <text class="dg-sub" x="678" y="90">every "response" check on every page</text>
-  <text class="dg-sub" x="678" y="106">nothing sent but cached script fetches</text>
+  <text class="dg-sub" x="678" y="106">no new requests except scripts</text>
 
   <rect class="dg-box b" x="20" y="200" width="280" height="112" rx="10"/>
   <text class="dg-label" x="38" y="226">Phase 4</text>
   <text class="dg-title" x="38" y="248">Injection points</text>
-  <text class="dg-sub" x="38" y="270">params.py: form, query, path, JSON fields</text>
+  <text class="dg-sub" x="38" y="270">params.py: form, query, path, JSON</text>
   <text class="dg-sub" x="38" y="286">+ XHR calls (--js) + --openapi spec</text>
   <text class="dg-sub" x="38" y="302">--read-only drops POST points</text>
 
@@ -214,23 +214,23 @@
 
   <rect class="dg-box t" x="470" y="18" width="230" height="58" rx="9"/>
   <text class="dg-title" x="484" y="42">response · every page</text>
-  <text class="dg-sub" x="484" y="61">headers, cookies, csp, secrets, jwt…</text>
+  <text class="dg-sub" x="484" y="61">headers, cookies, csp, jwt…</text>
   <rect class="dg-box t" x="470" y="93" width="230" height="58" rx="9"/>
   <text class="dg-title" x="484" y="117">site · once per target</text>
-  <text class="dg-sub" x="484" y="136">ssl, cors, exposed_files, graphql…</text>
+  <text class="dg-sub" x="484" y="136">ssl, cors, graphql…</text>
   <rect class="dg-box t" x="470" y="168" width="230" height="58" rx="9"/>
   <text class="dg-title" x="484" y="192">point · every injection point</text>
-  <text class="dg-sub" x="484" y="211">xss, sqli, ssti, path_traversal…</text>
+  <text class="dg-sub" x="484" y="211">xss, sqli, ssti…</text>
   <rect class="dg-box t" x="470" y="243" width="230" height="58" rx="9"/>
   <text class="dg-title" x="484" y="267">after · once, after fuzzing</text>
-  <text class="dg-sub" x="484" y="286">stored_xss, dom_xss, login_rate_limit</text>
+  <text class="dg-sub" x="484" y="286">stored_xss, dom_xss…</text>
 
   <rect class="dg-box b" x="745" y="88" width="225" height="62" rx="9"/>
   <text class="dg-title" x="760" y="113">Finding</text>
-  <text class="dg-sub" x="760" y="132">type, severity, confidence, CWE</text>
+  <text class="dg-sub" x="760" y="132">type, severity, CWE</text>
   <rect class="dg-box y" x="745" y="190" width="225" height="62" rx="9"/>
   <text class="dg-title" x="760" y="215">knowledge_base.VULN_INFO</text>
-  <text class="dg-sub" x="760" y="234">the lesson, keyed by finding type</text>
+  <text class="dg-sub" x="760" y="234">the lesson for each type</text>
 
   <line class="dg-line" x1="210" y1="162" x2="248" y2="162" marker-end="url(#ar3)"/>
   <path class="dg-line" d="M420 162 C445 162 445 47 468 47" marker-end="url(#ar3)"/>
