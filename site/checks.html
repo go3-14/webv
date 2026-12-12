@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checks · webv</title>
+<meta name="description" content="Every check webv runs: passive, site, active and whole-site checks, with how each is detected, how to fix it and its OWASP Top 10 category.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+  <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 6.5v8.2c0 7.3 5 13.3 12 15.3 7-2 12-8 12-15.3V6.5L16 2z" fill="#ff5f56"/><path d="M10 11l3.2 10L16 13.5 18.8 21 22 11" fill="none" stroke="#0b0f14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>webv</span></a>
+  <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <nav class="nav">
+    <a href="getting-started.html">Get started</a>
+    <a href="checks.html">Checks</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="reports-ci.html">Reports &amp; CI</a>
+    <a href="learn.html">Learn</a>
+    <a href="contributing.html">Contribute</a>
+    <a class="gh" href="https://github.com/go3-14/webv">GitHub</a>
+  </nav>
+</div></header>
+
+<div class="page-head"><div class="wrap">
+  <span class="kicker">Documentation</span>
+  <h1>Checks</h1>
+  <p>webv has 39 checks in four kinds. Each one maps to a lesson with the bug, its risk, how webv detected it, the fix and its OWASP Top 10 (2021) category.</p>
+</div></div>
+
+<div class="wrap docs">
+<aside class="toc">
+  <b>On this page</b>
+  <a href="#choosing">Choosing checks</a>
+  <a href="#response">Passive checks</a>
+  <a href="#site">Site checks</a>
+  <a href="#point">Active checks</a>
+  <a href="#after">Whole-site checks</a>
+  <a href="#accuracy">Keeping it accurate</a>
+</aside>
+
+<article class="content">
+<h2 id="choosing">Choosing checks</h2>
+<p>Every check runs by default in the modes shown, except the ones marked <span class="badge opt">opt-in</span>. Pick or skip checks by name:</p>
+<pre><code><span class="p">$ </span>webv checks                                 <span class="c"># list them all, with kind and modes</span>
+<span class="p">$ </span>webv scan &lt;url&gt; --checks xss,sqli,headers
+<span class="p">$ </span>webv scan &lt;url&gt; --skip-checks nikto,nmap,nuclei</code></pre>
+<p>Findings are de-duplicated: a missing header shows up once, with the list of pages it was seen on, not once per page.</p>
+
+<div class="filter">
+  <input id="check-search" type="search" placeholder="Filter checks, e.g. xss, jwt, A03, cookie" aria-label="Filter checks">
+  <button type="button" class="on" data-kind="all">All</button>
+  <button type="button" data-kind="response">Passive</button>
+  <button type="button" data-kind="site">Site</button>
+  <button type="button" data-kind="point">Active</button>
+  <button type="button" data-kind="after">Whole-site</button>
+</div>
+
+<section data-group="response">
+<h2 id="response">Passive checks <span class="muted" style="font-size:.9rem;font-weight:400">(14)</span></h2>
+<p>Run on every crawled page. They read the response; the only extra requests are fetching each same-origin script and its source map, once per scan.</p>
+<div class="check-list">
+<div class="check" id="check-headers" data-kind="response">
+  <h4>headers</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Missing security headers.</strong> One or more recommended HTTP security headers are absent from the response.</p>
+  <details><summary>How webv detects it</summary><p>The headers of every crawled page were compared against a checklist of recommended security headers (HSTS only on HTTPS responses); the result is reported once per site.</p><p><strong>Fix:</strong> Send Content-Security-Policy, X-Content-Type-Options: nosniff and Referrer-Policy (e.g. strict-origin-when-cross-origin) on every response, and Strict-Transport-Security on HTTPS. Framing protection is covered separately by the clickjacking check.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Missing Header</div>
+</div>
+<div class="check" id="check-cookies" data-kind="response">
+  <h4>cookies</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Cookie Secure/HttpOnly/SameSite flags.</strong> A session or other cookie is missing a security flag (Secure, HttpOnly, or SameSite).</p>
+  <details><summary>How webv detects it</summary><p>The Set-Cookie response header(s) were parsed and checked for the Secure, HttpOnly, and SameSite attributes.</p><p><strong>Fix:</strong> Set Secure, HttpOnly, and SameSite=Lax/Strict on every session cookie.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Insecure Cookie</div>
+</div>
+<div class="check" id="check-clickjacking" data-kind="response">
+  <h4>clickjacking</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Framing protection (X-Frame-Options / CSP frame-ancestors).</strong> The page can be embedded in an &lt;iframe&gt; on another site with no framing protection.</p>
+  <details><summary>How webv detects it</summary><p>Checked for the absence of both X-Frame-Options and a CSP frame-ancestors directive, which together are the only things that stop framing.</p><p><strong>Fix:</strong> Send X-Frame-Options: DENY/SAMEORIGIN, or a CSP frame-ancestors directive.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Clickjacking</div>
+</div>
+<div class="check" id="check-csp" data-kind="response">
+  <h4>csp</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Content-Security-Policy strength (unsafe-inline, wildcards, ...).</strong> A Content-Security-Policy is present but too permissive to stop injected scripts.</p>
+  <details><summary>How webv detects it</summary><p>The Content-Security-Policy header was parsed directive by directive and checked for sources that allow inline or arbitrary-origin script.</p><p><strong>Fix:</strong> Use nonces or hashes instead of &#x27;unsafe-inline&#x27;, drop wildcard/scheme sources from script-src, and add object-src &#x27;none&#x27; and base-uri &#x27;none&#x27; (or &#x27;self&#x27;).</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Weak CSP</div>
+</div>
+<div class="check" id="check-hsts" data-kind="response">
+  <h4>hsts</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Strict-Transport-Security strength (max-age, includeSubDomains).</strong> The Strict-Transport-Security header is present but configured too weakly to reliably force HTTPS.</p>
+  <details><summary>How webv detects it</summary><p>The Strict-Transport-Security header on HTTPS responses was parsed and its max-age and includeSubDomains values checked.</p><p><strong>Fix:</strong> Send Strict-Transport-Security: max-age=31536000; includeSubDomains (add preload once every subdomain serves HTTPS).</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: Weak HSTS</div>
+</div>
+<div class="check" id="check-info_disclosure" data-kind="response">
+  <h4>info_disclosure</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Version headers, stack traces / debug pages, internal IPs.</strong> The application reveals internal details: exact software versions, stack traces or debug pages, or internal network addresses.</p>
+  <details><summary>How webv detects it</summary><p>Response headers were checked for version numbers, and page bodies were matched against signatures that only appear in real framework error pages and stack traces (Python tracebacks, Django/Werkzeug debuggers, PHP fatal errors, Java/Node stack frames, ASP.NET error pages) plus private IPv4 ranges.</p><p><strong>Fix:</strong> Remove version details from Server/X-Powered-By headers, turn off debug mode in production (DEBUG=False, APP_DEBUG=false, customErrors on), and show generic error pages while logging details server-side.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Information Disclosure</div>
+</div>
+<div class="check" id="check-mixed_content" data-kind="response">
+  <h4>mixed_content</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>HTTPS pages loading resources over plain HTTP.</strong> An HTTPS page pulls in scripts, styles, frames, forms or media over unencrypted HTTP.</p>
+  <details><summary>How webv detects it</summary><p>On HTTPS pages, every script/iframe/stylesheet/form/media URL in the markup was resolved and checked for an http:// scheme.</p><p><strong>Fix:</strong> Load every resource over HTTPS (or protocol-relative to the page); add the CSP directive upgrade-insecure-requests as a safety net.</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: Mixed Content</div>
+</div>
+<div class="check" id="check-sri" data-kind="response">
+  <h4>sri</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Third-party scripts/styles without Subresource Integrity.</strong> Scripts or stylesheets are loaded from another organisation&#x27;s server (a CDN) without an integrity hash.</p>
+  <details><summary>How webv detects it</summary><p>Every &lt;script src&gt; and stylesheet &lt;link&gt; pointing at a different domain than the page was checked for an integrity attribute.</p><p><strong>Fix:</strong> Add integrity=&quot;sha384-…&quot; and crossorigin=&quot;anonymous&quot; to third-party &lt;script&gt;/&lt;link&gt; tags (most CDNs publish the hash), or self-host the files.</p></details>
+  <div class="owasp">A08:2021 — Software and Data Integrity Failures &middot; finding type: Missing Subresource Integrity</div>
+</div>
+<div class="check" id="check-csrf" data-kind="response">
+  <h4>csrf</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>POST forms without an anti-CSRF token.</strong> A state-changing form can be submitted from any other website, because nothing in it proves the request came from your own page.</p>
+  <details><summary>How webv detects it</summary><p>Every same-origin &lt;form method=&quot;post&quot;&gt; in crawled pages was checked for a hidden input whose name looks like a CSRF token (csrf, xsrf, authenticity_token, __RequestVerificationToken, ...), or a CSRF &lt;meta&gt; tag.</p><p><strong>Fix:</strong> Use your framework&#x27;s CSRF protection (a per-session token in a hidden field, verified server-side), and set session cookies to SameSite=Lax or Strict.</p></details>
+  <div class="owasp">A01:2021 — Broken Access Control &middot; finding type: Missing CSRF Token</div>
+</div>
+<div class="check" id="check-password_forms" data-kind="response">
+  <h4>password_forms</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Password forms over HTTP or submitted via GET.</strong> A login or sign-up form sends the password insecurely: over unencrypted HTTP, or in the URL via a GET request.</p>
+  <details><summary>How webv detects it</summary><p>Every form containing an &lt;input type=&quot;password&quot;&gt; was checked for an http:// page or action URL and for a non-POST method.</p><p><strong>Fix:</strong> Serve the page and submit the form over HTTPS only, and always use method=&quot;post&quot; for credentials.</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: Insecure Password Form</div>
+</div>
+<div class="check" id="check-js_libraries" data-kind="response">
+  <h4>js_libraries</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Known-vulnerable / end-of-life JavaScript libraries.</strong> The page loads a version of a JavaScript library with publicly known vulnerabilities, or one that is end-of-life.</p>
+  <details><summary>How webv detects it</summary><p>Library versions were read from &lt;script src&gt; URLs (file names, CDN paths, name@version) and, for a limited number of scripts, from the license banner at the top of the file, then compared with a bundled list of vulnerable version ranges.</p><p><strong>Fix:</strong> Upgrade the library to a fixed version (or a maintained successor for EOL frameworks), and track front-end dependencies with npm audit / Dependabot so this doesn&#x27;t recur.</p></details>
+  <div class="owasp">A06:2021 — Vulnerable and Outdated Components &middot; finding type: Vulnerable JavaScript Library</div>
+</div>
+<div class="check" id="check-secrets" data-kind="response">
+  <h4>secrets</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>API keys, tokens and private keys in pages and same-origin JS.</strong> A credential (API key, token, private key) is embedded in a page or JavaScript file that anyone can download.</p>
+  <details><summary>How webv detects it</summary><p>The HTML of every crawled page and every same-origin script it loads was searched for provider-specific credential formats (e.g. sk_live_…, AKIA…, ghp_…, -----BEGIN PRIVATE KEY-----). Values are masked in this report.</p><p><strong>Fix:</strong> Revoke and rotate the credential first (removing it from the code is not enough — it may already be copied). Then keep secrets on the server: call the provider from your backend, and only ship public, restricted keys to the browser.</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: Exposed Secret</div>
+</div>
+<div class="check" id="check-source_maps" data-kind="response">
+  <h4>source_maps</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>Publicly downloadable JavaScript source maps (.map).</strong> The .map file for a production JavaScript bundle is publicly downloadable.</p>
+  <details><summary>How webv detects it</summary><p>For each same-origin script, webv followed its sourceMappingURL comment or SourceMap header (or tried &lt;script&gt;.js.map) and confirmed the response is a real source map: JSON with version, sources and mappings. Maps that include sourcesContent are rated higher.</p><p><strong>Fix:</strong> Don&#x27;t deploy .map files to the public web server (e.g. build with sourcemap: false / &#x27;hidden-source-map&#x27;, or upload maps only to your error tracker such as Sentry), or block *.map at the CDN.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Exposed Source Map</div>
+</div>
+<div class="check" id="check-jwt" data-kind="response">
+  <h4>jwt</h4><div class="tags"><span class="badge kind">response</span></div>
+  <p><strong>JWT weaknesses: alg=none, weak HMAC secret, no expiry, secrets in payload.</strong> A JSON Web Token (a signed, base64-encoded session or API token) is issued or validated insecurely.</p>
+  <details><summary>How webv detects it</summary><p>Tokens were collected from Set-Cookie headers, response bodies and the scan&#x27;s own Authorization header, decoded, and the HMAC signature was checked offline against a small list of well-known weak secrets. With an authenticated JWT session, webv also re-sent the session token with alg=none and no signature and compared the response with a real and a logged-out request.</p><p><strong>Fix:</strong> Sign with a long random secret (32+ bytes from a CSPRNG) or an asymmetric key (RS256/ES256), and pin the accepted algorithm on the server (never trust the token&#x27;s own &#x27;alg&#x27;). Always set a short &#x27;exp&#x27; and keep secrets and personal data out of the payload.</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: Weak JWT</div>
+</div>
+</div></section>
+<section data-group="site">
+<h2 id="site">Site checks <span class="muted" style="font-size:.9rem;font-weight:400">(14)</span></h2>
+<p>Run once per target. They may send a few requests of their own, such as probing sensitive paths or testing CORS with a fake origin.</p>
+<div class="check-list">
+<div class="check" id="check-ssl" data-kind="site">
+  <h4>ssl</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>HTTPS usage and certificate validity.</strong> Site uses plain HTTP with no TLS encryption.</p>
+  <details><summary>How webv detects it</summary><p>The target URL&#x27;s scheme was checked directly.</p><p><strong>Fix:</strong> Obtain a TLS certificate (e.g. via Let&#x27;s Encrypt) and redirect all HTTP traffic to HTTPS.</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: No HTTPS</div>
+</div>
+<div class="check" id="check-tls_versions" data-kind="site">
+  <h4>tls_versions</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>Deprecated TLS 1.0 / 1.1 accepted.</strong> The server still accepts TLS 1.0 or TLS 1.1, protocol versions deprecated by RFC 8996 and disabled in all modern browsers.</p>
+  <details><summary>How webv detects it</summary><p>webv opened TLS connections pinned to exactly TLS 1.0 and then exactly TLS 1.1; a completed handshake means the server still accepts that version.</p><p><strong>Fix:</strong> Configure the server/load balancer to accept only TLS 1.2 and TLS 1.3 (e.g. nginx: ssl_protocols TLSv1.2 TLSv1.3;).</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: Weak TLS Protocol</div>
+</div>
+<div class="check" id="check-cors" data-kind="site">
+  <h4>cors</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>CORS origin reflection / wildcard.</strong> Server allows cross-origin requests from untrusted or arbitrary origins.</p>
+  <details><summary>How webv detects it</summary><p>A request was sent with Origin: https://evil-attacker.com. The response&#x27;s Access-Control-Allow-Origin / -Allow-Credentials headers were checked for a wildcard or a reflected-origin-plus-credentials combination.</p><p><strong>Fix:</strong> Set Access-Control-Allow-Origin to specific trusted domains. Never use wildcard with credentials.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: CORS Misconfiguration</div>
+</div>
+<div class="check" id="check-redirect" data-kind="site">
+  <h4>redirect</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>Open redirect via common redirect parameters.</strong> Application redirects users to externally supplied URLs without validation.</p>
+  <details><summary>How webv detects it</summary><p>Common redirect parameter names (redirect, url, next, ...) were set to an external URL and the Location header of the (non-followed) response was checked.</p><p><strong>Fix:</strong> Validate redirect targets server-side. Use a whitelist of allowed destination URLs.</p></details>
+  <div class="owasp">A01:2021 — Broken Access Control &middot; finding type: Open Redirect</div>
+</div>
+<div class="check" id="check-exposed_files" data-kind="site">
+  <h4>exposed_files</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>Exposed .git/.env/backups and directory listing.</strong> A file that should never be publicly served (source control data, env vars, backups) is reachable.</p>
+  <details><summary>How webv detects it</summary><p>A direct GET request was sent to a list of well-known sensitive paths (.git/config, .env, backups, etc.) and the response was checked for a 200 status with recognizable content.</p><p><strong>Fix:</strong> Remove the file from the web root, or block it at the web server/reverse proxy level.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Exposed Sensitive File</div>
+</div>
+<div class="check" id="check-nikto" data-kind="site">
+  <h4>nikto</h4><div class="tags"><span class="badge kind">site</span><span class="badge mode">normal + deep only</span><span class="badge opt">external tool</span></div>
+  <p><strong>Nikto web server scan (if installed).</strong> Runs Nikto against the target if it is installed, and turns its output into findings.</p>
+</div>
+<div class="check" id="check-nuclei" data-kind="site">
+  <h4>nuclei</h4><div class="tags"><span class="badge kind">site</span><span class="badge mode">normal + deep only</span><span class="badge opt">external tool</span></div>
+  <p><strong>Nuclei community templates, medium+ severity (if installed).</strong> A known issue matched by one of Nuclei&#x27;s community templates — typically a specific CVE in a product you run, an exposed admin panel, or a known misconfiguration.</p>
+  <details><summary>How webv detects it</summary><p>webv ran the Nuclei scanner (installed separately) with its medium/high/critical community templates, excluding intrusive and DoS templates, through the same proxy, headers and rate limit as the rest of the scan.</p><p><strong>Fix:</strong> Follow the template&#x27;s reference link: usually upgrade the affected product, remove or protect the exposed panel, or fix the named misconfiguration. Re-run webv to confirm.</p></details>
+  <div class="owasp">A06:2021 — Vulnerable and Outdated Components &middot; finding type: Nuclei Finding</div>
+</div>
+<div class="check" id="check-nmap" data-kind="site">
+  <h4>nmap</h4><div class="tags"><span class="badge kind">site</span><span class="badge mode">deep only</span><span class="badge opt">external tool</span></div>
+  <p><strong>Nmap fast port scan (if installed).</strong> Runs a fast Nmap port scan if it is installed, and reports the open ports.</p>
+</div>
+<div class="check" id="check-https_redirect" data-kind="site">
+  <h4>https_redirect</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>Plain-HTTP version redirects to HTTPS.</strong> The site supports HTTPS, but its plain-HTTP address serves content instead of redirecting to HTTPS.</p>
+  <details><summary>How webv detects it</summary><p>For an https:// target on the default port, webv requested the same URL over http:// without following redirects and checked that the answer is a redirect to an https:// location.</p><p><strong>Fix:</strong> Answer every http:// request with a 301 redirect to the same https:// URL, and add an HSTS header so browsers go straight to HTTPS next time.</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: No HTTP to HTTPS Redirect</div>
+</div>
+<div class="check" id="check-http_methods" data-kind="site">
+  <h4>http_methods</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>TRACE enabled / risky methods advertised (OPTIONS).</strong> The server enables HTTP methods beyond what a normal website needs: TRACE, or write methods like PUT/DELETE/WebDAV verbs.</p>
+  <details><summary>How webv detects it</summary><p>webv sent a TRACE request with a marker header and checked whether it was echoed, then sent OPTIONS and read the Allow / Access-Control-Allow-Methods headers. It never sends PUT or DELETE.</p><p><strong>Fix:</strong> Disable TRACE (Apache: TraceEnable off) and only allow the methods each route actually needs; make sure write methods require authentication.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Risky HTTP Methods</div>
+</div>
+<div class="check" id="check-security_txt" data-kind="site">
+  <h4>security_txt</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>Published security.txt contact (RFC 9116).</strong> The site doesn&#x27;t publish a security.txt file (RFC 9116) saying how to report security problems.</p>
+  <details><summary>How webv detects it</summary><p>webv requested /.well-known/security.txt (and the legacy /security.txt) and looked for a non-HTML response containing a Contact: field, and an Expires: date in the future.</p><p><strong>Fix:</strong> Publish /.well-known/security.txt with at least a Contact: line (email or URL) and an Expires: date; securitytxt.org generates one.</p></details>
+  <div class="owasp">A09:2021 — Security Logging and Monitoring Failures &middot; finding type: Missing security.txt</div>
+</div>
+<div class="check" id="check-host_header" data-kind="site">
+  <h4>host_header</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>Host / X-Forwarded-Host header injection.</strong> The application builds absolute URLs from a client-supplied host header (Host or X-Forwarded-Host) without validating it.</p>
+  <details><summary>How webv detects it</summary><p>webv repeated the request with X-Forwarded-Host (and similar) set to an attacker domain and checked whether that domain appeared in the Location header or in absolute URLs in the page, when it wasn&#x27;t there on the normal response.</p><p><strong>Fix:</strong> Build absolute URLs from a configured canonical hostname, not from request headers; only honour X-Forwarded-Host from trusted proxies (e.g. Django ALLOWED_HOSTS, Rails config.hosts).</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: Host Header Injection</div>
+</div>
+<div class="check" id="check-jwt_none" data-kind="site">
+  <h4>jwt_none</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>Server accepts an unsigned (alg=none) copy of the session JWT (needs --auth).</strong> A JSON Web Token (a signed, base64-encoded session or API token) is issued or validated insecurely.</p>
+  <details><summary>How webv detects it</summary><p>Tokens were collected from Set-Cookie headers, response bodies and the scan&#x27;s own Authorization header, decoded, and the HMAC signature was checked offline against a small list of well-known weak secrets. With an authenticated JWT session, webv also re-sent the session token with alg=none and no signature and compared the response with a real and a logged-out request.</p><p><strong>Fix:</strong> Sign with a long random secret (32+ bytes from a CSPRNG) or an asymmetric key (RS256/ES256), and pin the accepted algorithm on the server (never trust the token&#x27;s own &#x27;alg&#x27;). Always set a short &#x27;exp&#x27; and keep secrets and personal data out of the payload.</p></details>
+  <div class="owasp">A02:2021 — Cryptographic Failures &middot; finding type: Weak JWT</div>
+</div>
+<div class="check" id="check-graphql" data-kind="site">
+  <h4>graphql</h4><div class="tags"><span class="badge kind">site</span></div>
+  <p><strong>GraphQL introspection / GraphiQL exposed on common paths.</strong> The GraphQL API answers introspection queries (or serves a GraphiQL/Playground IDE), publishing its complete schema.</p>
+  <details><summary>How webv detects it</summary><p>webv sent a small read-only introspection query ({ __schema { types { name } } }) to common GraphQL paths (/graphql, /api/graphql, ...) and checked for a schema in the response, and looked for a GraphiQL / Playground page on the same paths.</p><p><strong>Fix:</strong> Disable introspection and the IDE in production (e.g. Apollo: introspection: false; graphene/strawberry/Hot Chocolate have equivalent switches), and still enforce authorisation on every resolver — hiding the schema is not access control.</p></details>
+  <div class="owasp">A05:2021 — Security Misconfiguration &middot; finding type: GraphQL Introspection Enabled</div>
+</div>
+</div></section>
+<section data-group="point">
+<h2 id="point">Active checks <span class="muted" style="font-size:.9rem;font-weight:400">(8)</span></h2>
+<p>Run on every injection point (form field, query, path or JSON parameter). They send payloads and look at how the app responds.</p>
+<div class="check-list">
+<div class="check" id="check-xss" data-kind="point">
+  <h4>xss</h4><div class="tags"><span class="badge kind">point</span></div>
+  <p><strong>Context-aware reflected XSS.</strong> Cross-Site Scripting — attacker-controlled script reflected in the page without sanitization.</p>
+  <details><summary>How webv detects it</summary><p>A payload like &lt;script&gt;alert(1)&lt;/script&gt; was sent as a parameter value, then the response was checked to see if that exact string came back unescaped (not turned into &amp;lt;script&amp;gt;). If it did, the browser would run it as real HTML/JS.</p><p><strong>Fix:</strong> HTML-encode all user-supplied input on output. Use a Content Security Policy header.</p></details>
+  <div class="owasp">A03:2021 — Injection &middot; finding type: XSS</div>
+</div>
+<div class="check" id="check-sqli" data-kind="point">
+  <h4>sqli</h4><div class="tags"><span class="badge kind">point</span></div>
+  <p><strong>SQL injection (error / boolean / time-based).</strong> User input is concatenated into a SQL query without parameterization.</p>
+  <details><summary>How webv detects it</summary><p>A payload such as &#x27; or &#x27; OR 1=1 -- was sent as a parameter value. The response was then matched against known database error strings (error-based), compared against a logically-true vs logically-false version of the same query (boolean-based), or timed against a SLEEP()-style payload (time-based) to infer the query ran unsafely.</p><p><strong>Fix:</strong> Use parameterized queries / prepared statements. Never concatenate user input into SQL.</p></details>
+  <div class="owasp">A03:2021 — Injection &middot; finding type: SQL Injection</div>
+</div>
+<div class="check" id="check-redirect_params" data-kind="point">
+  <h4>redirect_params</h4><div class="tags"><span class="badge kind">point</span></div>
+  <p><strong>Open redirect on discovered destination-like parameters.</strong> Application redirects users to externally supplied URLs without validation.</p>
+  <details><summary>How webv detects it</summary><p>Common redirect parameter names (redirect, url, next, ...) were set to an external URL and the Location header of the (non-followed) response was checked.</p><p><strong>Fix:</strong> Validate redirect targets server-side. Use a whitelist of allowed destination URLs.</p></details>
+  <div class="owasp">A01:2021 — Broken Access Control &middot; finding type: Open Redirect</div>
+</div>
+<div class="check" id="check-path_traversal" data-kind="point">
+  <h4>path_traversal</h4><div class="tags"><span class="badge kind">point</span></div>
+  <p><strong>Path traversal / local file read on file-like parameters.</strong> A parameter that names a file is used to read from disk without restricting the path, so ../ sequences reach files outside the intended folder.</p>
+  <details><summary>How webv detects it</summary><p>Only parameters that look like they name a file (file=, page=, template=, or a value like report.pdf) were tested. webv sent ../ sequences (plain, filter-bypass, URL-encoded, Windows-style) pointing at /etc/passwd and win.ini and reported only if the response contained those files&#x27; real content, which wasn&#x27;t present on the normal page.</p><p><strong>Fix:</strong> Never build file paths from user input. Map user choices to an allow-list of known files/IDs, or resolve the path and verify it stays inside the intended base directory (e.g. os.path.realpath + startswith).</p></details>
+  <div class="owasp">A01:2021 — Broken Access Control &middot; finding type: Path Traversal</div>
+</div>
+<div class="check" id="check-ssti" data-kind="point">
+  <h4>ssti</h4><div class="tags"><span class="badge kind">point</span></div>
+  <p><strong>Server-side template injection (evaluated arithmetic).</strong> User input is placed inside a server-side template and evaluated as template code rather than inserted as plain text.</p>
+  <details><summary>How webv detects it</summary><p>webv sent arithmetic in several template syntaxes ({{1337*7331}}, ${...}, &lt;%= ... %&gt;, #{...}) and checked whether the computed result 9801547 appeared in the response (and not on the normal page).</p><p><strong>Fix:</strong> Pass user input to templates only as data (render_template(&#x27;page.html&#x27;, name=value)), never concatenate it into the template source; use a sandboxed/logic-less engine where user-authored templates are a feature.</p></details>
+  <div class="owasp">A03:2021 — Injection &middot; finding type: Server-Side Template Injection</div>
+</div>
+<div class="check" id="check-cmdi" data-kind="point">
+  <h4>cmdi</h4><div class="tags"><span class="badge kind">point</span><span class="badge mode">deep only</span></div>
+  <p><strong>OS command injection (time-based).</strong> User input is passed to a system shell (system(), exec(), backticks, subprocess with shell=True), so shell metacharacters let it run extra commands.</p>
+  <details><summary>How webv detects it</summary><p>In deep mode webv appended shell separators followed by sleep (;sleep 5;, |sleep 5, $(sleep 5), `sleep 5`, ...) to parameter values. It measured normal latency first, required the response to be ~5s slower, and confirmed that a sleep-0 variant is fast and the sleep payload slow again.</p><p><strong>Fix:</strong> Don&#x27;t call a shell with user input. Use library APIs instead of shelling out, or pass arguments as a list without a shell (subprocess.run([...], shell=False)) and validate input against an allow-list.</p></details>
+  <div class="owasp">A03:2021 — Injection &middot; finding type: OS Command Injection</div>
+</div>
+<div class="check" id="check-ssrf" data-kind="point">
+  <h4>ssrf</h4><div class="tags"><span class="badge kind">point</span></div>
+  <p><strong>Passive SSRF-prone parameter flagging.</strong> A parameter accepts a URL-shaped value and may cause the server to fetch it.</p>
+  <details><summary>How webv detects it</summary><p>This is a heuristic, not a confirmed exploit: the parameter&#x27;s name/value shape looked URL-like (e.g. url=, webhook=, callback=). Manual confirmation with a controlled listener is needed before treating this as a real finding.</p><p><strong>Fix:</strong> Validate and allow-list destination hosts server-side; never let user input choose the fetch target.</p></details>
+  <div class="owasp">A10:2021 — Server-Side Request Forgery &middot; finding type: Potential SSRF</div>
+</div>
+<div class="check" id="check-idor" data-kind="point">
+  <h4>idor</h4><div class="tags"><span class="badge kind">point</span><span class="badge opt">opt-in</span></div>
+  <p><strong>Adjacent-ID IDOR heuristic (needs --enable-idor and auth).</strong> Changing an object&#x27;s ID in an authenticated request returned another user&#x27;s data.</p>
+  <details><summary>How webv detects it</summary><p>With an authenticated session, a numeric ID found in a URL/param was swapped for an adjacent value and the two authenticated responses were diffed for an unexpected 200-with-different-content.</p><p><strong>Fix:</strong> Check the authenticated user actually owns/can access the requested object server-side, every time.</p></details>
+  <div class="owasp">A01:2021 — Broken Access Control &middot; finding type: Potential IDOR</div>
+</div>
+</div></section>
+<section data-group="after">
+<h2 id="after">Whole-site checks <span class="muted" style="font-size:.9rem;font-weight:400">(3)</span></h2>
+<p>Run once, after fuzzing, with every crawled page and injection point available.</p>
+<div class="check-list">
+<div class="check" id="check-stored_xss" data-kind="after">
+  <h4>stored_xss</h4><div class="tags"><span class="badge kind">after</span><span class="badge mode">normal + deep only</span></div>
+  <p><strong>Stored XSS: submit a marker via POST forms, then re-read every page.</strong> User input is saved by the server (a comment, profile field, ticket...) and later shown to other users without escaping.</p>
+  <details><summary>How webv detects it</summary><p>webv submitted a unique, inert marker element through each POST form field, then re-loaded the crawled pages and the page each submission landed on, looking for that exact element unescaped. Finding it means arbitrary HTML is stored and served as-is.</p><p><strong>Fix:</strong> HTML-encode user content when rendering it (use your template engine&#x27;s auto-escaping and never mark user input &#x27;safe&#x27;). If users may post rich text, sanitise it with an allow-list sanitiser (e.g. DOMPurify, bleach). Add a Content-Security-Policy as defence in depth.</p></details>
+  <div class="owasp">A03:2021 — Injection &middot; finding type: Stored XSS</div>
+</div>
+<div class="check" id="check-dom_xss" data-kind="after">
+  <h4>dom_xss</h4><div class="tags"><span class="badge kind">after</span><span class="badge mode">normal + deep only</span></div>
+  <p><strong>DOM XSS: payloads in query/#fragment executed in headless Chromium (needs --js).</strong> The page&#x27;s own JavaScript takes attacker-controlled input (the URL&#x27;s query string or #fragment, postMessage, storage) and writes it into the page through a dangerous sink such as innerHTML or document.write.</p>
+  <details><summary>How webv detects it</summary><p>With --js, webv loaded each crawled URL in headless Chromium with an &lt;img onerror=alert(token)&gt; payload in every query parameter and in the #fragment, and reported only when that exact alert actually fired — proof the script executed. Hits where the server reflected the payload are left to the reflected-XSS check.</p><p><strong>Fix:</strong> Write untrusted data with textContent / setAttribute instead of innerHTML, outerHTML, insertAdjacentHTML or document.write; use your framework&#x27;s safe bindings (avoid dangerouslySetInnerHTML, v-html, [innerHTML]); sanitise with DOMPurify when HTML is really needed; enable Trusted Types via CSP.</p></details>
+  <div class="owasp">A03:2021 — Injection &middot; finding type: DOM XSS</div>
+</div>
+<div class="check" id="check-login_rate_limit" data-kind="after">
+  <h4>login_rate_limit</h4><div class="tags"><span class="badge kind">after</span><span class="badge opt">opt-in</span></div>
+  <p><strong>Login brute-force protection (needs --auth login + --enable-bruteforce-check).</strong> The login form accepts an unlimited number of wrong passwords, at full speed, with no CAPTCHA, delay or lockout.</p>
+  <details><summary>How webv detects it</summary><p>With --enable-bruteforce-check, webv sent about a dozen logins with a wrong password for the --auth test account (fetching fresh CSRF tokens each time) and looked for any throttling signal: HTTP 429/423/403, CAPTCHA or &#x27;too many attempts&#x27; text, a lockout message, or responses slowing down sharply.</p><p><strong>Fix:</strong> Limit failed logins per account and per IP (e.g. exponential back-off or temporary lockout after 5-10 failures), add a CAPTCHA after repeated failures, alert on spikes, and offer MFA. Rate-limit at the edge (WAF / reverse proxy) as well as in the app.</p></details>
+  <div class="owasp">A07:2021 — Identification and Authentication Failures &middot; finding type: No Login Rate Limiting</div>
+</div>
+</div></section>
+
+<h2 id="accuracy">Keeping it accurate</h2>
+<p>A scanner is only useful if you can believe both its findings and its silence. webv is deliberately conservative:</p>
+<ul>
+  <li><strong>Proof over guesses.</strong> DOM XSS is reported only when the payload actually runs in Chromium. Stored XSS uses inert, unique markers. Time-based probes measure a baseline first, then confirm with a zero-delay payload and a repeat.</li>
+  <li><strong>Honest confidence.</strong> Heuristics such as SSRF-prone parameters and IDOR are reported at lower confidence, and SSRF is never actively exploited.</li>
+  <li><strong>Soft-404 detection.</strong> Exposed-file probes compare against the site's own "not found" page, so catch-all routes don't produce false alarms.</li>
+  <li><strong>Tested both ways.</strong> Checks have tests that they fire on vulnerable responses and stay quiet on safe ones, and the <a href="learn.html#lab">practice lab</a> has a vulnerable route and often a fixed <code>/safe/</code> twin that must stay quiet.</li>
+</ul>
+
+<div class="next-prev">
+  <a href="getting-started.html"><small>Previous</small>Get started</a>
+  <a class="n" href="architecture.html"><small>Next</small>Architecture</a>
+</div>
+</article>
+</div>
+
+<footer class="site-footer"><div class="wrap">
+  <div>webv &middot; MIT License &middot; by Gopi K</div>
+  <nav>
+    <a href="getting-started.html">Docs</a>
+    <a href="https://github.com/go3-14/webv">GitHub</a>
+    <a href="https://pypi.org/project/webv/">PyPI</a>
+    <a href="https://github.com/go3-14/webv/releases">Releases</a>
+    <a href="https://github.com/go3-14/webv/issues">Issues</a>
+  </nav>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

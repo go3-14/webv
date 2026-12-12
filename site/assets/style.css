@@ -326,3 +326,8 @@ figure.diagram figcaption { color: var(--muted); font-size: .88rem; margin-top: 
 .muted { color: var(--muted); }
 .center { text-align: center; }
 .mt0 { margin-top: 0; }
+
+details { grid-column: 1 / -1; font-size: .92rem; }
+details summary { cursor: pointer; color: var(--teal); font-size: .88rem; margin-top: .2rem; }
+details[open] summary { margin-bottom: .5rem; }
+details p { color: var(--muted); margin: 0 0 .6em; }
