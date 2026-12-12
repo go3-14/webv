@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learn · webv</title>
+<meta name="description" content="Learn web security with webv: lessons for every bug class, a local deliberately vulnerable practice lab with 22 challenges, and guided walkthroughs.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="site-header"><div class="wrap">
+  <a class="brand" href="index.html"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 6.5v8.2c0 7.3 5 13.3 12 15.3 7-2 12-8 12-15.3V6.5L16 2z" fill="#ff5f56"/><path d="M10 11l3.2 10L16 13.5 18.8 21 22 11" fill="none" stroke="#0b0f14" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>webv</span></a>
+  <button class="menu-btn" type="button" aria-label="Menu" aria-expanded="false">&#9776;</button>
+  <nav class="nav">
+    <a href="getting-started.html">Get started</a>
+    <a href="checks.html">Checks</a>
+    <a href="architecture.html">Architecture</a>
+    <a href="reports-ci.html">Reports &amp; CI</a>
+    <a href="learn.html">Learn</a>
+    <a href="contributing.html">Contribute</a>
+    <a class="gh" href="https://github.com/go3-14/webv">GitHub</a>
+  </nav>
+</div></header>
+
+<div class="page-head"><div class="wrap">
+  <span class="kicker">Learning mode</span>
+  <h1>Learn</h1>
+  <p>webv was built to teach. Read a lesson, exploit the bug by hand in a safe local lab, then watch webv find it and read exactly how it did.</p>
+</div></div>
+
+<div class="wrap docs">
+<aside class="toc">
+  <b>On this page</b>
+  <a href="#loop">The learning loop</a>
+  <a href="#lessons">Lessons</a>
+  <a href="#lab">The practice lab</a>
+  <a href="#challenges">Challenges</a>
+  <a href="#more">More practice</a>
+  <a href="#payloads">Custom payloads</a>
+</aside>
+
+<article class="content">
+<h2 id="loop">The learning loop</h2>
+<ol class="steps">
+  <li><strong>Read the lesson.</strong> <code>webv learn sqli</code> explains what SQL injection is, why it matters, how webv detects it, how to fix it, and its OWASP category.</li>
+  <li><strong>Exploit it by hand.</strong> <code>webv learn sqli --try</code> tells you which lab page to open and what to type, and points you to the fixed version to compare.</li>
+  <li><strong>Let webv find it.</strong> Scan the lab and open the report. The finding shows the exact request webv sent, the response that proved it, and a <code>curl</code> command to replay it.</li>
+  <li><strong>Fix it.</strong> Each lesson ends with the fix. Compare the vulnerable route with its <code>/safe/</code> twin to see the difference.</li>
+</ol>
+<pre><code><span class="p">$ </span>webv lab                       <span class="c"># terminal 1: the practice app on http://127.0.0.1:8088</span>
+<span class="p">$ </span>webv learn sqli --try          <span class="c"># terminal 2: lesson + what to try</span>
+<span class="p">$ </span>webv scan http://127.0.0.1:8088/ --deep --js --i-have-permission</code></pre>
+<p>New to all of this? <code>webv quickstart</code> prints a guided first-scan walkthrough.</p>
+
+<h2 id="lessons">Lessons</h2>
+<p>Every finding type has a lesson in webv's knowledge base, and the same text appears under each finding in the HTML report. A lesson has six parts:</p>
+<div class="grid g3">
+  <div class="card"><h3>What it is</h3><p>The bug in one or two plain sentences.</p></div>
+  <div class="card"><h3>Why it matters</h3><p>What an attacker can do with it.</p></div>
+  <div class="card"><h3>How webv finds it</h3><p>The exact technique: payloads sent, what the response was compared against.</p></div>
+  <div class="card"><h3>How to fix it</h3><p>The concrete change to make in your code or config.</p></div>
+  <div class="card"><h3>Category</h3><p>Its OWASP Top 10 (2021) category, plus a CWE in reports.</p></div>
+  <div class="card"><h3>Practice here</h3><p>A free, legal place to practice, such as PortSwigger's Web Security Academy.</p></div>
+</div>
+<pre><code><span class="p">$ </span>webv learn list           <span class="c"># every lesson and the names that open it</span>
+<span class="p">$ </span>webv learn xss
+<span class="p">$ </span>webv learn jwt --try
+<span class="p">$ </span>webv scan &lt;url&gt; --explain  <span class="c"># narrate each check as it runs</span></code></pre>
+
+<h2 id="lab">The practice lab</h2>
+<p><code>webv lab</code> starts a small, deliberately vulnerable online shop. It is safe to run on your own machine:</p>
+<ul>
+  <li>it listens on <code>127.0.0.1</code> only, so nothing else on your network can reach it;</li>
+  <li>every bug is <strong>simulated</strong>: it never runs shell commands, never reads real files and never makes outbound requests;</li>
+  <li>fake secrets are assembled at runtime, so no real-looking key ever exists in the source.</li>
+</ul>
+<pre><code><span class="p">$ </span>webv lab               <span class="c"># http://127.0.0.1:8088</span>
+<span class="p">$ </span>webv lab --port 9000
+<span class="p">$ </span>webv lab --list        <span class="c"># list the challenges</span></code></pre>
+<p>Many challenges have a fixed <strong>safe twin</strong> under <code>/safe/</code> that takes the same input harmlessly. webv's own test suite deep-scans the lab and requires every challenge to be found and nothing to be reported on the safe twins, so the lab doubles as webv's accuracy benchmark. HTTPS-only checks such as TLS and HSTS have no challenge, because the lab runs on plain HTTP.</p>
+
+<h2 id="challenges">Challenges</h2>
+<p>All 22 challenges, with the lesson that explains each one. Routes marked <span class="badge mode">--deep</span> or <span class="badge mode">--js</span> are only found with that flag.</p>
+<div class="table-wrap"><table>
+<tr><th>Challenge</th><th>Route</th><th>Lesson</th><th></th></tr>
+<tr><td><strong>Reflected XSS in search</strong><br><span class="muted">Search for &lt;script&gt;alert(1)&lt;/script&gt; and view the page source: your tag is in the HTML unescaped.</span></td><td><code>/search?q=shoes</code></td><td><code>webv learn xss</code></td><td><span class="badge kind">safe twin</span></td></tr>
+<tr><td><strong>Stored XSS in the guestbook</strong><br><span class="muted">Sign the guestbook with &lt;b onmouseover=alert(1)&gt;hi&lt;/b&gt;, then reload: everyone who opens the page now gets your markup.</span></td><td><code>/guestbook</code></td><td><code>webv learn stored-xss</code></td><td><span class="badge kind">safe twin</span></td></tr>
+<tr><td><strong>DOM XSS in the welcome banner</strong><br><span class="muted">The server never echoes &#x27;name&#x27; — the page&#x27;s JavaScript puts it into innerHTML. Try name=&lt;img src=x onerror=alert(1)&gt; (webv only sees this with --js).</span></td><td><code>/welcome?name=friend</code></td><td><code>webv learn dom-xss</code></td><td><span class="badge mode">--js</span> <span class="badge kind">safe twin</span></td></tr>
+<tr><td><strong>SQL injection in the product page</strong><br><span class="muted">Try id=1&#x27; (a database error leaks) then id=1 OR 1=1 (every product is listed).</span></td><td><code>/product?id=1</code></td><td><code>webv learn sqli</code></td><td><span class="badge kind">safe twin</span></td></tr>
+<tr><td><strong>Path traversal in downloads</strong><br><span class="muted">Ask for file=../../../../etc/passwd — the app joins your input to its folder without checking.</span></td><td><code>/download?file=report.txt</code></td><td><code>webv learn path-traversal</code></td><td><span class="badge kind">safe twin</span></td></tr>
+<tr><td><strong>Template injection in the greeting</strong><br><span class="muted">Use name={{7*7}} — the page says 49, so the server evaluated your input as a template.</span></td><td><code>/greet?name=friend</code></td><td><code>webv learn ssti</code></td><td></td></tr>
+<tr><td><strong>Open redirect after login</strong><br><span class="muted">Visit /go?next=https://example.com/ — the site sends you anywhere you ask.</span></td><td><code>/go?next=/</code></td><td><code>webv learn redirect</code></td><td><span class="badge kind">safe twin</span></td></tr>
+<tr><td><strong>Command injection in the ping tool</strong><br><span class="muted">Try host=127.0.0.1;sleep 3 — the response takes 3 extra seconds (simulated; nothing is executed).</span></td><td><code>/ping?host=127.0.0.1</code></td><td><code>webv learn cmdi</code></td><td><span class="badge mode">--deep</span></td></tr>
+<tr><td><strong>SSRF-prone URL fetcher</strong><br><span class="muted">A server that fetches any URL you give it could be pointed at internal services (this lab never fetches anything).</span></td><td><code>/fetch?url=https://example.com/</code></td><td><code>webv learn ssrf</code></td><td></td></tr>
+<tr><td><strong>Email change form without CSRF protection</strong><br><span class="muted">Look at the form: there is no hidden token, so another site could submit it for a logged-in user.</span></td><td><code>/account</code></td><td><code>webv learn csrf</code></td><td></td></tr>
+<tr><td><strong>Login form over plain HTTP</strong><br><span class="muted">The password field is submitted over http:// — anyone on the network can read it.</span></td><td><code>/login</code></td><td><code>webv learn password-forms</code></td><td></td></tr>
+<tr><td><strong>Exposed .env file</strong><br><span class="muted">Open /.env — secrets meant for the server are downloadable by anyone.</span></td><td><code>/.env</code></td><td><code>webv learn exposed-files</code></td><td></td></tr>
+<tr><td><strong>Outdated jQuery</strong><br><span class="muted">The page loads jquery-1.12.4 — look its version up in a vulnerability database.</span></td><td><code>/</code></td><td><code>webv learn js-libraries</code></td><td></td></tr>
+<tr><td><strong>Session cookie without flags</strong><br><span class="muted">Inspect the &#x27;session&#x27; cookie in your browser&#x27;s devtools: no HttpOnly, no Secure, no SameSite.</span></td><td><code>/</code></td><td><code>webv learn cookies</code></td><td></td></tr>
+<tr><td><strong>CORS reflects any origin</strong><br><span class="muted">curl -H &#x27;Origin: https://evil.example&#x27; -I the site: the origin is echoed back with credentials allowed.</span></td><td><code>/</code></td><td><code>webv learn cors</code></td><td></td></tr>
+<tr><td><strong>Pages can be framed</strong><br><span class="muted">No X-Frame-Options or frame-ancestors: another site can load this one in an invisible iframe.</span></td><td><code>/</code></td><td><code>webv learn clickjacking</code></td><td></td></tr>
+<tr><td><strong>Version banner</strong><br><span class="muted">The X-Powered-By header tells attackers exactly which software version to look up.</span></td><td><code>/</code></td><td><code>webv learn info-disclosure</code></td><td></td></tr>
+<tr><td><strong>Secret key in the JavaScript bundle</strong><br><span class="muted">Open /static/app.js — a payment provider&#x27;s *secret* key ships to every visitor&#x27;s browser.</span></td><td><code>/static/app.js</code></td><td><code>webv learn secrets</code></td><td></td></tr>
+<tr><td><strong>Source map shipped to production</strong><br><span class="muted">The bundle ends with a sourceMappingURL comment — open the .map and read the original source.</span></td><td><code>/static/app.js.map</code></td><td><code>webv learn source-maps</code></td><td></td></tr>
+<tr><td><strong>JWT signed with a guessable secret</strong><br><span class="muted">Copy the &#x27;auth&#x27; cookie into jwt.io: the payload is readable, there is no &#x27;exp&#x27;, and the signature verifies with the secret &#x27;secret&#x27; — so you can sign {&quot;role&quot;: &quot;admin&quot;} yourself.</span></td><td><code>/account</code></td><td><code>webv learn jwt</code></td><td></td></tr>
+<tr><td><strong>GraphQL schema open to everyone</strong><br><span class="muted">POST {&quot;query&quot;: &quot;{ __schema { types { name } } }&quot;} to /graphql — the whole API, including the internal deleteAllUsers mutation, is listed. Opening /graphql in a browser shows a GraphiQL IDE.</span></td><td><code>/graphql</code></td><td><code>webv learn graphql</code></td><td></td></tr>
+<tr><td><strong>Missing security headers</strong><br><span class="muted">No Content-Security-Policy, X-Content-Type-Options or Referrer-Policy on any page.</span></td><td><code>/</code></td><td><code>webv learn headers</code></td><td></td></tr>
+</table></div>
+
+<h2 id="more">More practice</h2>
+<p>When the lab gets easy, move on to bigger deliberately vulnerable apps. webv's benchmark already knows how to scan two of them:</p>
+<ul>
+  <li><a href="https://owasp.org/www-project-juice-shop/">OWASP Juice Shop</a>: a modern single-page shop with dozens of challenges (scan it with <code>--js</code>).</li>
+  <li><a href="https://github.com/digininja/DVWA">DVWA</a>: a classic PHP app with adjustable difficulty.</li>
+  <li><a href="https://portswigger.net/web-security">PortSwigger Web Security Academy</a>: free, guided labs for every bug class.</li>
+</ul>
+<pre><code><span class="p">$ </span>docker compose -f benchmark/docker-compose.yml up -d
+<span class="p">$ </span>python benchmark/run.py --all</code></pre>
+<p>These need a clone of the repository; see <a href="contributing.html#benchmark">Contribute</a>.</p>
+
+<h2 id="payloads">Custom payloads</h2>
+<p>Found a payload that works somewhere webv's don't? Add it, and every later scan uses it alongside the built-in ones:</p>
+<pre><code><span class="p">$ </span>webv add --type xss --payload '&lt;svg onload=alert(1)&gt;'
+<span class="p">$ </span>webv list</code></pre>
+<p>Custom payloads are saved to <code>~/.config/webv/payloads.json</code>, or to the file named by <code>$WEBV_PAYLOADS</code>.</p>
+
+<div class="next-prev">
+  <a href="reports-ci.html"><small>Previous</small>Reports &amp; CI</a>
+  <a class="n" href="contributing.html"><small>Next</small>Contribute</a>
+</div>
+</article>
+</div>
+
+<footer class="site-footer"><div class="wrap">
+  <div>webv &middot; MIT License &middot; by Gopi K</div>
+  <nav>
+    <a href="getting-started.html">Docs</a>
+    <a href="https://github.com/go3-14/webv">GitHub</a>
+    <a href="https://pypi.org/project/webv/">PyPI</a>
+    <a href="https://github.com/go3-14/webv/releases">Releases</a>
+    <a href="https://github.com/go3-14/webv/issues">Issues</a>
+  </nav>
+</div></footer>
+<script src="assets/site.js"></script>
+</body>
+</html>
