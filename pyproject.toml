@@ -32,7 +32,10 @@ dev = ["pytest>=8", "ruff>=0.6"]
 webv = "webv.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/go3-14/webv"
+Homepage = "https://go3-14.github.io/webv/"
+Documentation = "https://go3-14.github.io/webv/getting-started.html"
+Source = "https://github.com/go3-14/webv"
+Issues = "https://github.com/go3-14/webv/issues"
 
 [tool.setuptools.dynamic]
 version = { attr = "webv.__version__" }

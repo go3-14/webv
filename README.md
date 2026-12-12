@@ -1,5 +1,7 @@
 # webv — Web Vulnerability Scanner
 
+**Website and docs: [go3-14.github.io/webv](https://go3-14.github.io/webv/)**: getting started, every check, the architecture, CI and the practice lab.
+
 A command-line scanner for testing **your own** web applications: locally,
 against a preview deploy, or in CI. It crawls your site, finds every form
 field, query/path parameter and JSON API field, and tests them for the
