@@ -140,7 +140,7 @@
 
 @layer base {
   * { @apply border-border outline-ring/50; }
-  html { @apply font-sans; scroll-behavior: smooth; scroll-padding-top: 5rem; -webkit-text-size-adjust: 100%; }
+  html { @apply font-sans; scroll-padding-top: 5rem; -webkit-text-size-adjust: 100%; }
   body { @apply bg-background text-foreground antialiased; font-size: 1.0625rem; line-height: 1.6; overflow-x: clip; }
   h1, h2, h3, h4 { @apply font-mono font-semibold text-balance; letter-spacing: -0.04em; line-height: 1.15; }
   /* everything you click or scan reads like a terminal; prose stays in the sans */
@@ -153,7 +153,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 

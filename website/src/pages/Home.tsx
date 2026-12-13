@@ -100,7 +100,7 @@ export default function Home() {
       <Section
         id="how"
         title="What happens when you scan"
-        lead="Six steps, always in this order. The terminal on the right is trimmed from a real scan of the practice lab."
+        lead="Six steps, always in this order. The terminal output is trimmed from a real scan of the practice lab."
       >
         <ScanSteps />
       </Section>
