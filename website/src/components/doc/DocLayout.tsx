@@ -38,7 +38,7 @@ export function DocLayout({
                   <NavLink
                     to={s.to}
                     className={({ isActive }) =>
-                      `block rounded-sm px-2.5 py-1.5 ${isActive ? 'bg-secondary font-medium' : 'text-muted-foreground hover:text-foreground'}`
+                      `block rounded-sm px-2.5 py-1.5 ${isActive ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'}`
                     }
                   >
                     {s.label}
@@ -50,7 +50,7 @@ export function DocLayout({
         )}
         <article className="min-w-0">
           <header className="max-w-2xl">
-            <h1 className="text-4xl md:text-5xl">{title}</h1>
+            <h1 className="prompt-title text-3xl md:text-4xl">{title}</h1>
             <p className="mt-4 text-lg text-muted-foreground">{intro}</p>
           </header>
           <div className="doc mt-10">{children}</div>

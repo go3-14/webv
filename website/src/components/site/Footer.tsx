@@ -8,7 +8,9 @@ export function Footer() {
     <footer className="mt-32 border-t">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-12 md:px-8">
         <div className="md:col-span-5">
-          <p className="text-lg font-semibold tracking-tight">webv</p>
+          <p className="font-mono text-lg font-semibold tracking-tight">
+            <span aria-hidden className="text-primary">~/</span>webv
+          </p>
           <p className="mt-2 max-w-sm text-muted-foreground">
             A scanner for sites you own or have written permission to test. MIT licensed.
           </p>

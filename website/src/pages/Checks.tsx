@@ -58,7 +58,7 @@ export default function Checks() {
   return (
     <Container className="pt-12 md:pt-16">
       <header className="max-w-2xl">
-        <h1 className="text-4xl md:text-5xl">{checks.length} checks</h1>
+        <h1 className="prompt-title text-3xl md:text-4xl">{checks.length} checks</h1>
         <p className="mt-4 text-lg text-muted-foreground">
           What each one looks for, how it decides, and what to change. This list is generated from the code, so a check
           that ships is a check that appears here.
@@ -103,7 +103,7 @@ export default function Checks() {
               <AccordionTrigger className="gap-4 py-4 hover:no-underline">
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left sm:flex-row sm:items-baseline sm:gap-4">
                   <code className="w-40 shrink-0 text-[0.95rem] font-medium">{c.name}</code>
-                  <span className="text-[0.95rem] font-normal text-muted-foreground">{c.title}</span>
+                  <span className="font-sans text-[0.95rem] font-normal text-muted-foreground">{c.title}</span>
                 </span>
                 <span className="mr-2 hidden shrink-0 items-center gap-2 text-sm font-normal text-muted-foreground sm:flex">
                   {!c.defaultOn && (

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { TerminalBar } from '@/components/site/CodeBlock'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -58,7 +59,8 @@ export function EvidenceLab() {
   }
 
   return (
-    <section aria-label="Try webv's evidence view" className="rounded-md border bg-card">
+    <section aria-label="Try webv's evidence view" className="border bg-card">
+      <TerminalBar title="try the evidence view" />
       <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
         <ToggleGroup
           type="single"
@@ -67,6 +69,7 @@ export function EvidenceLab() {
           value={scenarioId}
           onValueChange={(v) => v && pick(v as ScenarioId)}
           aria-label="Endpoint"
+          className="flex-wrap"
         >
           {SCENARIOS.map((s) => (
             <ToggleGroupItem key={s.id} value={s.id} className={ON}>
