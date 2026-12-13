@@ -54,7 +54,7 @@ export function Timeline({ items, label }: { items: TimelineItem[]; label: strin
         <li key={it.title} className="relative !mb-0 !pl-8 pb-8 last:pb-0">
           <span
             aria-hidden
-            className="absolute -left-[0.8rem] top-0 flex size-6 items-center justify-center rounded-full border bg-background text-xs font-medium tabular-nums"
+            className="absolute -left-[0.8rem] top-0 flex size-6 items-center justify-center border bg-background font-mono text-xs font-medium tabular-nums"
           >
             {i + 1}
           </span>

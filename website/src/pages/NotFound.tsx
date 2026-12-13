@@ -7,7 +7,7 @@ export default function NotFound() {
   usePageTitle('Page not found')
   return (
     <Container className="pt-24 pb-10">
-      <h1 className="text-4xl md:text-5xl">That page does not exist.</h1>
+      <h1 className="prompt-title text-3xl md:text-4xl">That page does not exist.</h1>
       <p className="mt-4 max-w-md text-lg text-muted-foreground">
         The link may be old, or the page may have moved. Start from the docs or the list of checks.
       </p>

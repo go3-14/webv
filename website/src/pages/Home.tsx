@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { EvidenceLab } from '@/components/lab/EvidenceLab'
 import { ScanSteps } from '@/components/home/ScanSteps'
 import { CodeBlock } from '@/components/site/CodeBlock'
+import { JumpRail } from '@/components/site/JumpRail'
 import { Container, Section } from '@/components/site/Section'
 import { challenges, checks } from '@/lib/data'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -54,6 +55,17 @@ const INSTALL = {
   action: '- uses: go3-14/webv@v3.0.1\n  with:\n    target: https://staging.example.com\n    i-have-permission: "true"\n    fail-on: high',
 }
 
+const TAB = 'data-active:bg-foreground data-active:text-background dark:data-active:bg-foreground dark:data-active:text-background'
+
+const JUMPS = [
+  { id: 'top', label: 'Top' },
+  { id: 'how', label: 'How it scans' },
+  { id: 'finding', label: 'Findings' },
+  { id: 'lab', label: 'Practice lab' },
+  { id: 'install', label: 'Install' },
+  { id: 'faq', label: 'FAQ' },
+]
+
 const SHOWN = ['reflected-xss', 'sqli', 'open-redirect', 'path-traversal', 'ssti', 'jwt']
 
 export default function Home() {
@@ -62,10 +74,12 @@ export default function Home() {
 
   return (
     <>
+      <JumpRail items={JUMPS} />
+      <div id="top" />
       <Container className="pt-14 md:pt-20">
         <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-14">
           <div className="lg:col-span-5 lg:pt-6">
-            <h1 className="text-[2.6rem] md:text-6xl">Finds the bug, then shows you why it is one.</h1>
+            <h1 className="prompt-title text-[2rem] md:text-5xl lg:text-[2.6rem]">Finds the bug, then shows you why it is one.</h1>
             <p className="mt-6 max-w-md text-lg text-muted-foreground">
               webv is a command-line scanner for sites you are allowed to test. Every finding comes with the
               request, the response that proves it, the fix, and a legal place to practise it.
@@ -98,7 +112,7 @@ export default function Home() {
       <Section
         id="how"
         title="What happens when you scan"
-        lead="Six steps, always in this order. The terminal on the right is trimmed from a real scan of the practice lab."
+        lead="Six steps, always in this order. The terminal output is trimmed from a real scan of the practice lab."
       >
         <ScanSteps />
       </Section>
@@ -167,10 +181,10 @@ export default function Home() {
       <Section id="install" title="Install" lead="It is a normal Python package. Pick whichever fits where you will run it.">
         <Tabs defaultValue="pipx" className="max-w-3xl">
           <TabsList>
-            <TabsTrigger value="pipx">pipx</TabsTrigger>
-            <TabsTrigger value="pip">pip</TabsTrigger>
-            <TabsTrigger value="docker">Docker</TabsTrigger>
-            <TabsTrigger value="action">GitHub Action</TabsTrigger>
+            <TabsTrigger className={TAB} value="pipx">pipx</TabsTrigger>
+            <TabsTrigger className={TAB} value="pip">pip</TabsTrigger>
+            <TabsTrigger className={TAB} value="docker">Docker</TabsTrigger>
+            <TabsTrigger className={TAB} value="action">GitHub Action</TabsTrigger>
           </TabsList>
           {Object.entries(INSTALL).map(([k, code]) => (
             <TabsContent key={k} value={k} className="mt-3">

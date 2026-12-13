@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { TerminalBar } from '@/components/site/CodeBlock'
 
 interface Step {
   title: string
@@ -70,16 +70,16 @@ const STEPS: Step[] = [
   },
 ]
 
-function Terminal({ lines }: { lines: string[] }) {
+function Terminal({ title, lines }: { title: string; lines: string[] }) {
   return (
-    <div className="rounded-md border bg-card">
-      <div className="border-b px-4 py-2 text-xs text-muted-foreground">trimmed from a real scan of the practice lab</div>
-      <pre className="min-h-56 overflow-x-auto p-4 text-[13px] leading-6">
+    <div className="border bg-card">
+      <TerminalBar title={title} />
+      <pre className="overflow-x-auto p-4 text-[13px] leading-6">
         {lines.map((l, i) => (
           <div key={i} className={l.startsWith('$ ') ? '' : 'text-foreground/80'}>
             {l.startsWith('$ ') ? (
               <>
-                <span className="select-none text-muted-foreground">$ </span>
+                <span className="select-none text-primary">$ </span>
                 {l.slice(2)}
               </>
             ) : (
@@ -93,52 +93,22 @@ function Terminal({ lines }: { lines: string[] }) {
 }
 
 export function ScanSteps() {
-  const [active, setActive] = useState(0)
-  const refs = useRef<(HTMLLIElement | null)[]>([])
-
-  useEffect(() => {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) setActive(Number((e.target as HTMLElement).dataset.i))
-        }
-      },
-      { rootMargin: '-45% 0px -45% 0px' },
-    )
-    refs.current.forEach((el) => el && io.observe(el))
-    return () => io.disconnect()
-  }, [])
-
   return (
-    <div className="grid gap-10 md:grid-cols-12 md:gap-12">
-      <ol className="min-w-0 md:col-span-5">
-        {STEPS.map((s, i) => (
-          <li
-            key={s.title}
-            ref={(el) => {
-              refs.current[i] = el
-            }}
-            data-i={i}
-            className={`flex min-w-0 flex-col justify-center py-8 transition-opacity duration-300 md:min-h-[55vh] ${
-              i === active ? 'md:opacity-100' : 'md:opacity-35'
-            }`}
-          >
-            <h3 className="text-2xl">
-              <span className="mr-3 text-muted-foreground tabular-nums">{i + 1}</span>
+    <ol className="border-t">
+      {STEPS.map((s, i) => (
+        <li key={s.title} className="grid gap-5 border-b py-8 md:grid-cols-12 md:gap-12">
+          <div className="min-w-0 md:col-span-5">
+            <h3 className="text-xl">
+              <span className="mr-3 text-primary tabular-nums">[{i + 1}]</span>
               {s.title}
             </h3>
             <p className="mt-3 max-w-md text-muted-foreground">{s.body}</p>
-            <div className="mt-5 md:hidden">
-              <Terminal lines={s.term} />
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div className="hidden md:col-span-7 md:block">
-        <div className="sticky top-28 pt-6">
-          <Terminal lines={STEPS[active].term} />
-        </div>
-      </div>
-    </div>
+          </div>
+          <div className="min-w-0 md:col-span-7">
+            <Terminal title={`step ${i + 1} of ${STEPS.length}`} lines={s.term} />
+          </div>
+        </li>
+      ))}
+    </ol>
   )
 }

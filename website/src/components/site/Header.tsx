@@ -8,9 +8,9 @@ import { NAV, REPO } from './nav'
 
 function Wordmark() {
   return (
-    <Link to="/" className="inline-flex items-baseline gap-1 text-xl font-semibold tracking-tight">
-      webv
-      <span aria-hidden className="inline-block h-[0.28em] w-[0.7em] translate-y-[0.02em] rounded-[1px] bg-marker" />
+    <Link to="/" aria-label="webv home" className="inline-flex items-center gap-1 font-mono text-lg font-semibold tracking-tight">
+      <span aria-hidden className="text-primary">~/</span>webv
+      <span aria-hidden className="cursor" />
     </Link>
   )
 }
@@ -33,14 +33,14 @@ function ThemeButton() {
 }
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `rounded-sm px-2.5 py-1.5 text-[0.95rem] transition-colors ${
-    isActive ? 'bg-secondary text-foreground' : 'text-muted-foreground hover:text-foreground'
+  `px-2.5 py-1 text-[0.85rem] transition-colors ${
+    isActive ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'
   }`
 
 export function Header() {
   const [open, setOpen] = useState(false)
   return (
-    <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 border-b bg-background">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-6 px-5 md:px-8">
         <Wordmark />
         <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
