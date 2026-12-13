@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
+import { JumpRail } from '@/components/site/JumpRail'
 import { Container } from '@/components/site/Section'
 import { usePageTitle } from '@/lib/usePageTitle'
 
@@ -29,7 +30,8 @@ export function DocLayout({
   usePageTitle(title)
   return (
     <Container className="pt-12 md:pt-16">
-      <div className={`grid gap-10 ${side ? 'lg:grid-cols-[11rem_minmax(0,1fr)] xl:grid-cols-[11rem_minmax(0,1fr)_13rem]' : 'xl:grid-cols-[minmax(0,1fr)_13rem]'} lg:gap-14`}>
+      <JumpRail items={toc} />
+      <div className={`grid gap-10 ${side ? 'lg:grid-cols-[11rem_minmax(0,1fr)]' : ''} lg:gap-14`}>
         {side && (
           <nav aria-label="Docs" className="hidden lg:block">
             <ul className="sticky top-24 flex flex-col gap-1 text-[0.95rem]">
@@ -55,20 +57,6 @@ export function DocLayout({
           </header>
           <div className="doc mt-10">{children}</div>
         </article>
-        <aside aria-label="On this page" className="hidden xl:block">
-          <div className="sticky top-24">
-            <p className="mb-2 text-sm font-medium">On this page</p>
-            <ul className="flex flex-col gap-1.5 border-l pl-3 text-sm text-muted-foreground">
-              {toc.map((t) => (
-                <li key={t.id}>
-                  <a href={`#${t.id}`} className="hover:text-foreground">
-                    {t.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </aside>
       </div>
     </Container>
   )

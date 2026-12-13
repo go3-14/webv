@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { EvidenceLab } from '@/components/lab/EvidenceLab'
 import { ScanSteps } from '@/components/home/ScanSteps'
 import { CodeBlock } from '@/components/site/CodeBlock'
+import { JumpRail } from '@/components/site/JumpRail'
 import { Container, Section } from '@/components/site/Section'
 import { challenges, checks } from '@/lib/data'
 import { usePageTitle } from '@/lib/usePageTitle'
@@ -56,6 +57,15 @@ const INSTALL = {
 
 const TAB = 'data-active:bg-foreground data-active:text-background dark:data-active:bg-foreground dark:data-active:text-background'
 
+const JUMPS = [
+  { id: 'top', label: 'Top' },
+  { id: 'how', label: 'How it scans' },
+  { id: 'finding', label: 'Findings' },
+  { id: 'lab', label: 'Practice lab' },
+  { id: 'install', label: 'Install' },
+  { id: 'faq', label: 'FAQ' },
+]
+
 const SHOWN = ['reflected-xss', 'sqli', 'open-redirect', 'path-traversal', 'ssti', 'jwt']
 
 export default function Home() {
@@ -64,6 +74,8 @@ export default function Home() {
 
   return (
     <>
+      <JumpRail items={JUMPS} />
+      <div id="top" />
       <Container className="pt-14 md:pt-20">
         <div className="grid items-start gap-12 lg:grid-cols-12 lg:gap-14">
           <div className="lg:col-span-5 lg:pt-6">
