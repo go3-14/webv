@@ -25,6 +25,9 @@ webv doctor [url]                            # setup / reachability / login chec
 webv lab                                     # vulnerable practice app on 127.0.0.1:8088
 webv diff old.json new.json                  # new / fixed findings between two JSON reports
 
+python website/scripts/export_data.py        # refresh website/src/data/*.json after changing checks, flags or lab challenges
+cd website && npm ci && npm run dev          # the project website (Vite + React + shadcn/ui), deployed to GitHub Pages
+
 python benchmark/run.py                      # accuracy: lab + clean control site (no Docker)
 python benchmark/run.py --all                # + Juice Shop and DVWA (docker compose -f benchmark/docker-compose.yml up -d)
 ```
@@ -48,6 +51,7 @@ The flow is `main.py`/`webv` console script → `webv/cli.py` (argparse, `webv.t
 - **External tools** (`webv/external/`): nikto/nmap/nuclei are detected and skipped cleanly if missing. Playwright (`--js`) is an optional extra, imported lazily, with fallback to the HTML crawler.
 - **Reports** (`webv/reporters/`): `html`, `json` (`schema_version`), `sarif` (2.1.0), `md`, registered in `REPORTERS`. The HTML one is an inline Jinja2 template with autoescape on. Keep it autoescaped, because findings contain attacker payloads. Transcripts carry a `curl` reproduce command (`reproduce.py`) that replaces credential-looking headers with placeholders; never put real secrets in a finding (the secrets check masks values and attaches no transcript). `--compare`/`webv diff` (`diff.py`) match findings by `Finding.fingerprint`, like baselines.
 - **Practice lab** (`webv/lab/app.py`): `CHALLENGES` lists every simulated bug (expected finding type and param, optional `/safe/` twin, `deep_only`/`needs_js`). `tests/test_lab.py` deep-scans it and requires every challenge to be found and nothing on `/safe/` routes; `benchmark/run.py` scores it too. Add a challenge when you add a check. Keep it simulated (no shell, no real file reads, no outbound requests) and bound to 127.0.0.1. Build fake secrets at runtime from pieces so the repo never contains key-like strings.
+- **Website** (`website/`): Vite + React + Tailwind + shadcn/ui, bundled fonts, no external requests. Checks, lab challenges, CLI flags and the version are exported from the code by `website/scripts/export_data.py` into `website/src/data/` (committed). `tests/test_site.py` fails when those files are stale or an internal link points at a missing route, so re-run the export when you add a check, flag or challenge. `pages.yml` builds and deploys it.
 - **Baselines** (`baseline.py`): fingerprints in `.webv-baseline.json`; matching findings are marked `suppressed` and excluded from `active_findings`.
 
 ## Conventions and constraints

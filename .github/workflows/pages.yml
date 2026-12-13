@@ -1,11 +1,11 @@
-# Deploy the project website (site/) to GitHub Pages.
+# Build the project website (website/) and deploy it to GitHub Pages.
 # One-time setup: Settings -> Pages -> Source: "GitHub Actions".
 name: Pages
 
 on:
   push:
     branches: [master]
-    paths: ["site/**", ".github/workflows/pages.yml"]
+    paths: ["website/**", "webv/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -25,9 +25,26 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Export checks, challenges and flags from the code
+        run: |
+          pip install -e .
+          python website/scripts/export_data.py
+      - name: Build the site
+        working-directory: website
+        run: |
+          npm ci
+          npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: website/dist
       - id: deployment
         uses: actions/deploy-pages@v4
