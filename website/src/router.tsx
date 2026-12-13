@@ -1,6 +1,9 @@
 import { createBrowserRouter } from 'react-router'
 import { Layout } from '@/components/site/Layout'
 import Architecture from '@/pages/Architecture'
+import Ci from '@/pages/Ci'
+import Contribute from '@/pages/Contribute'
+import Learn from '@/pages/Learn'
 import Checks from '@/pages/Checks'
 import GettingStarted from '@/pages/GettingStarted'
 import Home from '@/pages/Home'
@@ -16,9 +19,9 @@ export const routes = [
       { path: '/docs/reference', element: <Reference /> },
       { path: '/checks', element: <Checks /> },
       { path: '/architecture', element: <Architecture /> },
-      { path: '/ci', element: <Placeholder title="Reports and CI" /> },
-      { path: '/learn', element: <Placeholder title="Learn" /> },
-      { path: '/contribute', element: <Placeholder title="Contribute" /> },
+      { path: '/ci', element: <Ci /> },
+      { path: '/learn', element: <Learn /> },
+      { path: '/contribute', element: <Contribute /> },
       { path: '*', element: <Placeholder title="Page not found" /> },
     ],
   },
