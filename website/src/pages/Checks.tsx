@@ -17,6 +17,8 @@ const KINDS: { id: 'all' | CheckKind; label: string; blurb: string }[] = [
 ]
 const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]))
 
+const ON = 'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary'
+
 function Field({ term, children }: { term: string; children: React.ReactNode }) {
   return (
     <div className="grid gap-1 sm:grid-cols-[9rem_1fr] sm:gap-6">
@@ -74,7 +76,7 @@ export default function Checks() {
           aria-label="Filter by when the check runs"
         >
           {KINDS.map((k) => (
-            <ToggleGroupItem key={k.id} value={k.id}>
+            <ToggleGroupItem key={k.id} value={k.id} className={ON}>
               {k.label}
             </ToggleGroupItem>
           ))}

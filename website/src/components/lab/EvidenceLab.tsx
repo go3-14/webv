@@ -13,6 +13,8 @@ import {
   type ScenarioId,
 } from './simulate'
 
+const ON = 'data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary'
+
 function Code({ lines, runKey }: { lines: Line[]; runKey: number }) {
   return (
     <div className="font-mono text-[13px] leading-6">
@@ -67,7 +69,7 @@ export function EvidenceLab() {
           aria-label="Endpoint"
         >
           {SCENARIOS.map((s) => (
-            <ToggleGroupItem key={s.id} value={s.id}>
+            <ToggleGroupItem key={s.id} value={s.id} className={ON}>
               {s.label}
             </ToggleGroupItem>
           ))}
@@ -85,8 +87,8 @@ export function EvidenceLab() {
           }}
           aria-label="Server version"
         >
-          <ToggleGroupItem value="vulnerable">Vulnerable</ToggleGroupItem>
-          <ToggleGroupItem value="fixed">Fixed</ToggleGroupItem>
+          <ToggleGroupItem value="vulnerable" className={ON}>Vulnerable</ToggleGroupItem>
+          <ToggleGroupItem value="fixed" className={ON}>Fixed</ToggleGroupItem>
         </ToggleGroup>
       </div>
 
