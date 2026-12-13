@@ -1,0 +1,611 @@
+[
+  {
+    "name": "scan",
+    "help": "Scan a target URL",
+    "args": [
+      {
+        "flags": [
+          "target"
+        ],
+        "metavar": null,
+        "help": "URL to scan (or `target` in webv.toml)",
+        "default": null,
+        "positional": true
+      },
+      {
+        "flags": [
+          "-c",
+          "--config"
+        ],
+        "metavar": "CONFIG",
+        "help": "Path to a webv.toml (default: ./webv.toml if present)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--mode"
+        ],
+        "metavar": "MODE",
+        "help": "Scan mode",
+        "default": "normal",
+        "positional": false
+      },
+      {
+        "flags": [
+          "--fast"
+        ],
+        "metavar": null,
+        "help": "Fast mode: baseline checks only, no crawl/external tools",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--deep"
+        ],
+        "metavar": null,
+        "help": "Deep mode: crawl + fuzz every discovered param + Nikto + Nmap",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "-v",
+          "--verbose"
+        ],
+        "metavar": null,
+        "help": "Debug logging",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "-q",
+          "--quiet"
+        ],
+        "metavar": null,
+        "help": "Only warnings, errors and the final summary",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--explain"
+        ],
+        "metavar": null,
+        "help": "Print a short explanation before each check runs",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--auth"
+        ],
+        "metavar": "AUTH",
+        "help": "Path to an auth.json for authenticated scanning",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--enable-idor"
+        ],
+        "metavar": null,
+        "help": "Also run the (conservative, auth-required) IDOR heuristic",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--enable-bruteforce-check"
+        ],
+        "metavar": null,
+        "help": "Also test the login for brute-force protection by sending ~12 wrong passwords for the --auth account (may lock that account; runs last)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--concurrency"
+        ],
+        "metavar": "CONCURRENCY",
+        "help": "",
+        "default": 5,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--rate"
+        ],
+        "metavar": "N",
+        "help": "Max requests per second (politeness)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--delay"
+        ],
+        "metavar": "DELAY",
+        "help": "Seconds to wait between requests (same as 1/--rate)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--max-depth"
+        ],
+        "metavar": "MAX_DEPTH",
+        "help": "",
+        "default": 2,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--max-pages"
+        ],
+        "metavar": "MAX_PAGES",
+        "help": "",
+        "default": 25,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--include"
+        ],
+        "metavar": "REGEX",
+        "help": "Only crawl/test URLs matching this regex (repeatable)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--exclude"
+        ],
+        "metavar": "REGEX",
+        "help": "Never crawl/test URLs matching this regex (repeatable)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--scope-subdomains"
+        ],
+        "metavar": null,
+        "help": "Also crawl subdomains of the target host",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--no-default-excludes"
+        ],
+        "metavar": null,
+        "help": "Also follow logout/delete/remove-style links (skipped by default)",
+        "default": true,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--no-sitemap"
+        ],
+        "metavar": null,
+        "help": "Don't seed the crawl from robots.txt / sitemap.xml",
+        "default": true,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--respect-robots"
+        ],
+        "metavar": null,
+        "help": "Treat robots.txt Disallow rules as out of scope (default: crawl them too)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--js"
+        ],
+        "metavar": null,
+        "help": "Render pages in headless Chromium to find JS-built links/forms and XHR/fetch API calls (needs: pip install 'webv[js]' && playwright install chromium)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--read-only"
+        ],
+        "metavar": null,
+        "help": "Never submit POST forms (only GET requests are fuzzed) — for production targets",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "-H",
+          "--header"
+        ],
+        "metavar": "'NAME: VALUE'",
+        "help": "Extra request header (repeatable), e.g. -H 'Authorization: Bearer ...'",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--cookie"
+        ],
+        "metavar": "'A=1; B=2'",
+        "help": "Cookies to send with every request",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--user-agent"
+        ],
+        "metavar": "USER_AGENT",
+        "help": "User-Agent (default identifies webv)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--proxy"
+        ],
+        "metavar": "URL",
+        "help": "Send traffic through a proxy, e.g. http://127.0.0.1:8080",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "-k",
+          "--insecure"
+        ],
+        "metavar": null,
+        "help": "Don't verify TLS certificates (self-signed dev/staging servers)",
+        "default": true,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--retries"
+        ],
+        "metavar": "RETRIES",
+        "help": "Retries for network errors and HTTP 429/503 (honours Retry-After; default 2)",
+        "default": 2,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--timeout"
+        ],
+        "metavar": "TIMEOUT",
+        "help": "Per-request timeout in seconds (default 10)",
+        "default": 10.0,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--openapi"
+        ],
+        "metavar": "FILE_OR_URL",
+        "help": "Also test every GET/POST parameter documented in an OpenAPI/Swagger spec",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "-o",
+          "--output"
+        ],
+        "metavar": "OUTPUT",
+        "help": "Report file path, or a directory to write it into (default: cwd)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "-f",
+          "--format"
+        ],
+        "metavar": "FORMAT",
+        "help": "Comma-separated report formats: html, json, sarif, md (default: html)",
+        "default": "html",
+        "positional": false
+      },
+      {
+        "flags": [
+          "--fail-on"
+        ],
+        "metavar": "FAIL_ON",
+        "help": "Exit with code 1 if any (non-baselined) finding is at or above this severity",
+        "default": "none",
+        "positional": false
+      },
+      {
+        "flags": [
+          "--baseline"
+        ],
+        "metavar": "BASELINE",
+        "help": "Baseline file of accepted findings to suppress (e.g. .webv-baseline.json)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--write-baseline"
+        ],
+        "metavar": "FILE",
+        "help": "Write every finding of this scan to FILE as the new baseline",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--checks"
+        ],
+        "metavar": "CHECKS",
+        "help": "Comma-separated allow-list of checks to run (see `webv checks`)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--skip-checks"
+        ],
+        "metavar": "SKIP_CHECKS",
+        "help": "Comma-separated checks to skip",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--compare"
+        ],
+        "metavar": "REPORT.json",
+        "help": "Mark findings as new/unchanged against a previous JSON report and list what was fixed",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--strict"
+        ],
+        "metavar": null,
+        "help": "Exit with code 2 if the scan had blind spots (failed login, nothing crawled, many failed requests) — so CI can't pass a scan that didn't really look",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--i-have-permission"
+        ],
+        "metavar": null,
+        "help": "Skip the interactive authorization prompt",
+        "default": null,
+        "positional": false
+      }
+    ]
+  },
+  {
+    "name": "add",
+    "help": "Add a custom payload",
+    "args": [
+      {
+        "flags": [
+          "--type"
+        ],
+        "metavar": "TYPE",
+        "help": "xss or sqli",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--payload"
+        ],
+        "metavar": "PAYLOAD",
+        "help": "",
+        "default": null,
+        "positional": false
+      }
+    ]
+  },
+  {
+    "name": "list",
+    "help": "List stored payloads",
+    "args": []
+  },
+  {
+    "name": "learn",
+    "help": "Print a short lesson about a vuln class",
+    "args": [
+      {
+        "flags": [
+          "topic"
+        ],
+        "metavar": null,
+        "help": "",
+        "default": null,
+        "positional": true
+      },
+      {
+        "flags": [
+          "--try"
+        ],
+        "metavar": null,
+        "help": "Also show hands-on steps against the local practice lab (webv lab)",
+        "default": null,
+        "positional": false
+      }
+    ]
+  },
+  {
+    "name": "checks",
+    "help": "List every available check",
+    "args": []
+  },
+  {
+    "name": "baseline",
+    "help": "Manage the baseline of accepted findings",
+    "args": [
+      {
+        "flags": [
+          "baseline_command"
+        ],
+        "metavar": null,
+        "help": "",
+        "default": null,
+        "positional": true
+      }
+    ]
+  },
+  {
+    "name": "init",
+    "help": "Write a starter webv.toml in the current directory",
+    "args": [
+      {
+        "flags": [
+          "--force"
+        ],
+        "metavar": null,
+        "help": "Overwrite an existing file",
+        "default": null,
+        "positional": false
+      }
+    ]
+  },
+  {
+    "name": "quickstart",
+    "help": "Print a guided first-scan walkthrough",
+    "args": []
+  },
+  {
+    "name": "diff",
+    "help": "Compare two JSON reports: new, fixed and unchanged findings",
+    "args": [
+      {
+        "flags": [
+          "old"
+        ],
+        "metavar": null,
+        "help": "The earlier report (--format json)",
+        "default": null,
+        "positional": true
+      },
+      {
+        "flags": [
+          "new"
+        ],
+        "metavar": null,
+        "help": "The later report",
+        "default": null,
+        "positional": true
+      },
+      {
+        "flags": [
+          "--fail-on"
+        ],
+        "metavar": "FAIL_ON",
+        "help": "Exit 1 if a *new* finding is at or above this severity",
+        "default": "none",
+        "positional": false
+      }
+    ]
+  },
+  {
+    "name": "lab",
+    "help": "Run a deliberately vulnerable practice app on 127.0.0.1",
+    "args": [
+      {
+        "flags": [
+          "--port"
+        ],
+        "metavar": "PORT",
+        "help": "Port to listen on (default: 8088)",
+        "default": 8088,
+        "positional": false
+      },
+      {
+        "flags": [
+          "--list"
+        ],
+        "metavar": null,
+        "help": "Only list the challenges",
+        "default": null,
+        "positional": false
+      }
+    ]
+  },
+  {
+    "name": "doctor",
+    "help": "Check your setup (tools, config, auth) and optionally a target",
+    "args": [
+      {
+        "flags": [
+          "target"
+        ],
+        "metavar": null,
+        "help": "Also check this URL is reachable (and the login works)",
+        "default": null,
+        "positional": true
+      },
+      {
+        "flags": [
+          "--auth"
+        ],
+        "metavar": "AUTH",
+        "help": "auth.json to validate (default: ./auth.json if present)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "-c",
+          "--config"
+        ],
+        "metavar": "CONFIG",
+        "help": "webv.toml to validate (default: ./webv.toml if present)",
+        "default": null,
+        "positional": false
+      },
+      {
+        "flags": [
+          "-k",
+          "--insecure"
+        ],
+        "metavar": null,
+        "help": "Accept self-signed certificates",
+        "default": null,
+        "positional": false
+      }
+    ]
+  },
+  {
+    "name": "login-test",
+    "help": "Verify an auth.json works before scanning",
+    "args": [
+      {
+        "flags": [
+          "target"
+        ],
+        "metavar": null,
+        "help": "",
+        "default": null,
+        "positional": true
+      },
+      {
+        "flags": [
+          "--auth"
+        ],
+        "metavar": "AUTH",
+        "help": "",
+        "default": null,
+        "positional": false
+      }
+    ]
+  }
+]
