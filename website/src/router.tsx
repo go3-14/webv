@@ -1,6 +1,8 @@
 import { createBrowserRouter } from 'react-router'
 import { Layout } from '@/components/site/Layout'
+import GettingStarted from '@/pages/GettingStarted'
 import Home from '@/pages/Home'
+import Reference from '@/pages/Reference'
 import { Placeholder } from '@/pages/Placeholder'
 
 export const routes = [
@@ -8,8 +10,8 @@ export const routes = [
     element: <Layout />,
     children: [
       { path: '/', element: <Home /> },
-      { path: '/docs/getting-started', element: <Placeholder title="Getting started" /> },
-      { path: '/docs/reference', element: <Placeholder title="Command reference" /> },
+      { path: '/docs/getting-started', element: <GettingStarted /> },
+      { path: '/docs/reference', element: <Reference /> },
       { path: '/checks', element: <Placeholder title="Checks" /> },
       { path: '/architecture', element: <Placeholder title="Architecture" /> },
       { path: '/ci', element: <Placeholder title="Reports and CI" /> },
