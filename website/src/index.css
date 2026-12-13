@@ -135,6 +135,8 @@
   p, li { text-wrap: pretty; }
   ::selection { background: var(--marker); color: var(--marker-foreground); }
   code, kbd, pre, samp { @apply font-mono; }
+  /* grid items default to min-width:auto, which lets a wide <pre> stretch the page */
+  .grid > * { min-width: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,12 +1,13 @@
 import { createBrowserRouter } from 'react-router'
 import { Layout } from '@/components/site/Layout'
+import Home from '@/pages/Home'
 import { Placeholder } from '@/pages/Placeholder'
 
 export const routes = [
   {
     element: <Layout />,
     children: [
-      { path: '/', element: <Placeholder title="webv" /> },
+      { path: '/', element: <Home /> },
       { path: '/docs/getting-started', element: <Placeholder title="Getting started" /> },
       { path: '/docs/reference', element: <Placeholder title="Command reference" /> },
       { path: '/checks', element: <Placeholder title="Checks" /> },
